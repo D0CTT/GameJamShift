@@ -8,7 +8,7 @@ var menu_music: AudioStreamPlayer
 
 const COPY := {
 	"en": {
-		"title": "MAKE/SHIFT CHRISTMAS",
+		"title": "MAKESHIFT CHRISTMAS",
 		"subtitle": "Improvise Christmas. Then destroy it.",
 		"play": "PLAY",
 		"continue": "CONTINUE",
