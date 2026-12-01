@@ -2,6 +2,7 @@ extends Node3D
 ## Intro del nivel 1. Envuelve el prototipo 05 sin modificar sus escenas.
 signal intro_finished
 const ESCAPE_AVALANCHE = preload("res://scripts/levels/escape_avalanche.gd")
+const ATTENTION_GLINT = preload("res://scripts/components/attention_glint.gd")
 var escape_avalanche: ESCAPE_AVALANCHE
 const REINDEER_ART = preload("res://scenes/art/characters/reindeer.tscn")
 const ELF_ART = preload("res://scenes/art/characters/fallen_elf.tscn")
@@ -62,7 +63,7 @@ func _ready() -> void:
 		camera.rotation.z = deg_to_rad(12.0)
 		player.rotation.y = 0.0
 		head.rotation.x = deg_to_rad(12.0)
-		_run_intro.call_deferred()
+		_run_crash_then_wakeup.call_deferred()
 	else:
 		shade.hide()
 		hands.hide()
@@ -168,6 +169,12 @@ func _process(delta: float) -> void:
 				for leg in range(2):
 					var pivot := visual.get_node("Leg%d%d" % [side, leg]) as Node3D
 					pivot.rotation.x = sin(stride + PI * float(side + leg)) * 0.58
+
+func _run_crash_then_wakeup() -> void:
+	# The sleigh flew diagonally offscreen and exploded in the MAIN MENU.
+	# Enter this scene already black; do not replay a separate visible crash.
+	# When running Level 1 with F6, start directly with the original wake-up.
+	await _run_intro()
 
 func _run_intro() -> void:
 	# Despertar a ras de suelo, fundido y recuperación de altura.
@@ -369,6 +376,17 @@ func _build_props() -> void:
 	_sphere(bag, Vector3.ZERO, 0.72, coat, Vector3(1, 0.87, 0.8))
 	_box(bag, Vector3(0, 0.55, 0), Vector3(0.48, 0.10, 0.42), cream)
 	_cone(bag, Vector3(0, 0.83, 0), 0.26, 0.42, coat).rotation_degrees.z = 180
+	# A distant visual hint: a cold white glint only while the elf looks at the sack.
+	var bag_glint := ATTENTION_GLINT.new()
+	bag_glint.name = "MountainBagGlint"
+	bag_glint.position = Vector3(0.0, 0.92, 0.20)
+	bag_glint.target_camera = camera
+	bag_glint.only_when_looked = true
+	bag_glint.look_angle_degrees = 14.0
+	bag_glint.pulse_period = 1.6
+	bag_glint.sprite_pixel_size = 0.031
+	bag_glint.tint = Color(0.85, 0.94, 1.0)
+	bag.add_child(bag_glint)
 
 func _build_escape_curve() -> void:
 	# Puntos muestreados de una curva suave; alturas obtenidas del terreno OBJ

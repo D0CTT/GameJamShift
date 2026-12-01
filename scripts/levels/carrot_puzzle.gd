@@ -1,6 +1,7 @@
 extends Node3D
 ## A reusable snowball puzzle for the clearing only. Combat keeps its own input.
 const PICKUP = preload("res://scripts/components/pickup.gd")
+const ATTENTION_GLINT = preload("res://scripts/components/attention_glint.gd")
 const PROJECTILE = preload("res://scripts/components/snowball_projectile.gd")
 const SNOW_PUFF = preload("res://scripts/components/snow_puff.gd")
 const THROW_SOUND = preload("res://assets/audio/snowball_throw.wav")
@@ -17,6 +18,7 @@ var landing: Vector3
 var released := false
 var falling := false
 var hint: Label
+var carrot_glint: Node3D
 
 func _ready() -> void:
 	# All clearing children have entered the tree before this component is added.
@@ -39,6 +41,19 @@ func _ready() -> void:
 	target_shape.radius = 0.18
 	shape_node.shape = target_shape
 	shape_node.transform = Transform3D.IDENTITY
+	# A small, warm blink makes the carrot easier to spot in Tree1 foliage.
+	var shine := ATTENTION_GLINT.new()
+	shine.name = "CarrotGlint"
+	shine.position = Vector3(0.0, 0.25, 0.0)
+	shine.target_camera = player.get_node("Head/Camera3D") as Camera3D
+	# One quick flash every 5 seconds (no constant glow).
+	shine.flash_interval = 5.0
+	shine.flash_duration = 0.42
+	shine.sprite_pixel_size = 0.007
+	shine.tint = Color(1.0, 0.65, 0.25)
+	shine.ignore_depth = true
+	carrot.add_child(shine)
+	carrot_glint = shine
 	_build_hint()
 
 func _can_use() -> bool:
@@ -126,6 +141,12 @@ func _release_carrot() -> void:
 	fall.tween_property(carrot, "global_position", landing, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_property(carrot, "rotation", Vector3.ZERO, 0.62).set_trans(Tween.TRANS_SINE)
 	await fall.finished
+	# The hint is only for the carrot in the tree. Remove it as soon as it lands;
+	# the grounded pickup must not continue glowing or pulse again.
+	if is_instance_valid(carrot_glint):
+		carrot_glint.hide()
+		carrot_glint.queue_free()
+		carrot_glint = null
 	SNOW_PUFF.spawn(self, to_local(landing), 18)
 	_play_sound(landing, HIT_SOUND)
 	carrot.call("set_returned")
@@ -159,6 +180,9 @@ func _build_hint() -> void:
 	hint.hide()
 
 func _process(_delta: float) -> void:
+	# Keep the marker only while the carrot has not landed on the ground.
+	if is_instance_valid(carrot_glint):
+		carrot_glint.set("enabled", not released)
 	if not is_instance_valid(hint):
 		return
 	if not _can_use() or released or falling or player.global_position.distance_to(target_tree.global_position) > 4.5:

@@ -1,4 +1,4 @@
-[gd_scene load_steps=84 format=3]
+[gd_scene load_steps=85 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/components/pickup.gd" id="2"]
@@ -23,6 +23,7 @@
 [ext_resource type="Script" path="res://scripts/levels/clearing_generation.gd" id="17"]
 [ext_resource type="PackedScene" path="res://scenes/components/snowman_branch.tscn" id="18"]
 [ext_resource type="PackedScene" path="res://scenes/art/level_01/snow_pine.tscn" id="19"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_01/crash_fire.tscn" id="20"]
 
 [sub_resource type="Environment" id="Environment_test"]
 background_mode = 1
@@ -552,6 +553,9 @@ visible = false
 shape = SubResource("SleighShape")
 [node name="SantaIntroModel" parent="Sleigh" instance=ExtResource("10")]
 position = Vector3(0, 0.44, -0.52)
+
+[node name="CrashFire" parent="." instance=ExtResource("20")]
+position = Vector3(-3.4, 0.205, 0.6)
 
 [node name="BloodOnSnow" parent="." instance=ExtResource("12")]
 

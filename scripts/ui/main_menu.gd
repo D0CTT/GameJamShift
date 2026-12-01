@@ -4,6 +4,7 @@ const SETTINGS_PATH := "user://makeshift_menu.cfg"
 const SAVE_PATH := "user://makeshift_save.cfg"
 const START_SCENE := "res://tests/test_level_01.tscn"
 const MENU_TRACK = preload("res://assets/audio/music/Noche_de_nieve.mp3")
+const OFFSCREEN_EXPLOSION = preload("res://assets/audio/ambience/sleigh_offscreen_explosion.wav")
 var menu_music: AudioStreamPlayer
 
 const COPY := {
@@ -69,6 +70,7 @@ const COPY := {
 
 var locale: String = "en"
 var save_scene_path: String = ""
+var launching: bool = false
 
 func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -211,12 +213,102 @@ func _close_settings() -> void:
 	settings_panel.hide()
 	settings_button.grab_focus()
 
-func _on_play_pressed() -> void:
-	status_label.text = COPY[locale]["loading"]
-	if ResourceLoader.exists(START_SCENE):
-		get_tree().change_scene_to_file(START_SCENE)
+# Audio that bridges the menu track into the unseen crash. The sleigh never falls on screen.
+const CHAIN_RATTLE = preload("res://assets/audio/ambience/sleigh_chains_accelerating.wav")
+const WIND_ACCEL = preload("res://assets/audio/ambience/sleigh_wind_accelerating.wav")
+
+func _new_departure_sound(label: String, audio: AudioStream) -> AudioStreamPlayer:
+	var sound := AudioStreamPlayer.new()
+	sound.name = label
+	sound.stream = audio
+	if AudioServer.get_bus_index("SFX") >= 0:
+		sound.bus = &"SFX"
 	else:
+		sound.bus = &"Master"
+	add_child(sound)
+	return sound
+
+func _departure_gain(db: float) -> float:
+	# Projects with an SFX bus already apply the setting through the bus itself.
+	if AudioServer.get_bus_index("SFX") >= 0:
+		return db
+	if sfx_slider.value <= 0.0:
+		return -80.0
+	return db + linear_to_db(maxf(sfx_slider.value, 0.0001))
+
+func _on_play_pressed() -> void:
+	if launching:
+		return
+	if not ResourceLoader.exists(START_SCENE):
 		status_label.text = COPY[locale]["missing_scene"] % START_SCENE
+		return
+	launching = true
+	for button in [play_button, continue_button, settings_button, exit_button]:
+		button.disabled = true
+	$Content.hide()
+
+	# As the team accelerates, metal chains shake more rapidly and the wind
+	# rises. They MASK the song's slow fade instead of letting it abruptly cut.
+	var chains := _new_departure_sound("SleighChains", CHAIN_RATTLE)
+	var wind := _new_departure_sound("AccelerationWind", WIND_ACCEL)
+	chains.volume_db = _departure_gain(-34.0)
+	wind.volume_db = _departure_gain(-31.0)
+	chains.play()
+	wind.play()
+	var accelerate_mix := create_tween().set_parallel(true)
+	accelerate_mix.tween_property(chains, "volume_db", _departure_gain(-3.0), 2.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	accelerate_mix.tween_property(wind, "volume_db", _departure_gain(-9.0), 2.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	var music_fade: Tween = null
+	if is_instance_valid(menu_music):
+		music_fade = create_tween()
+		music_fade.tween_property(menu_music, "volume_db", -80.0, 2.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	# The sleigh accelerates OUT OF SHOT. There is no visible fall or impact.
+	$Sky.call("begin_crash_departure")
+	await $Sky.departure_finished
+	if music_fade != null and music_fade.is_running():
+		await music_fade.finished
+	if is_instance_valid(menu_music):
+		menu_music.stop()
+	# An empty landscape beat lets the player hear the sleigh receding.
+	await get_tree().create_timer(0.34, false).timeout
+	var explosion := _new_departure_sound("OffscreenSleighExplosion", OFFSCREEN_EXPLOSION)
+	explosion.volume_db = _departure_gain(-0.5)
+	explosion.play()
+	# Keep the metallic/wind tail momentarily under the explosion, then duck it.
+	var crash_mix := create_tween().set_parallel(true)
+	crash_mix.tween_property(chains, "volume_db", -80.0, 0.44).set_trans(Tween.TRANS_SINE)
+	crash_mix.tween_property(wind, "volume_db", -80.0, 0.65).set_trans(Tween.TRANS_SINE)
+	await get_tree().create_timer(0.28, false).timeout
+	var curtain := CanvasLayer.new()
+	curtain.layer = 30
+	add_child(curtain)
+	var black := ColorRect.new()
+	black.color = Color(0, 0, 0, 0)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.add_child(black)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var fade := create_tween()
+	fade.tween_property(black, "color:a", 1.0, 0.65).set_trans(Tween.TRANS_SINE)
+	await fade.finished
+	if explosion.playing:
+		await explosion.finished
+	# The level fades in from black with its existing elf wake-up cinematic.
+	var change_error: Error = get_tree().change_scene_to_file(START_SCENE)
+	if change_error != OK:
+		launching = false
+		black.queue_free()
+		curtain.queue_free()
+		chains.queue_free()
+		wind.queue_free()
+		explosion.queue_free()
+		$Content.show()
+		status_label.text = COPY[locale]["missing_scene"] % START_SCENE
+		for button in [play_button, continue_button, settings_button, exit_button]:
+			button.disabled = false
+		if is_instance_valid(menu_music):
+			_update_menu_music_volume()
+			menu_music.play()
 
 func _on_continue_pressed() -> void:
 	if continue_button.disabled:

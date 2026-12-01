@@ -1,4 +1,5 @@
 extends Node3D
+signal departure_finished
 ## A separate, live 3D cinematic for the main menu. Never modifies gameplay scenes.
 const SLEIGH = preload("res://scenes/art/level_01/sleigh_visual.tscn")
 const SANTA = preload("res://scenes/art/characters/santa_seated.tscn")
@@ -7,6 +8,12 @@ const DEER = preload("res://scenes/art/characters/reindeer.tscn")
 const PINE = preload("res://scenes/art/level_01/snow_pine.tscn")
 const TILE_LENGTH: float = 36.0
 const TILE_COUNT: int = 5
+# Only the sound will reveal the crash: the sleigh accelerates OUT of the shot.
+# Camera and sleigh continue flying level. No on-screen fall or crash.
+const DEPARTURE_MAX_DURATION: float = 2.35
+const DEPARTURE_EXIT_GRACE: float = 0.20
+@export_range(14.0, 48.0, 0.5) var departure_acceleration: float = 29.0
+@export_range(0.7, 1.3, 0.05) var departure_camera_speed: float = 1.0
 @export var flight_speed: float = 6.0
 var flight: Node3D
 var carriage: Node3D
@@ -20,6 +27,13 @@ var santa: Node3D
 var clock: float = 0.0
 var distance: float = 0.0
 var rope_mat: StandardMaterial3D
+var departing: bool = false
+var departure_clock: float = 0.0
+var departure_start: Vector3 = Vector3.ZERO
+var departure_camera: Transform3D
+var departure_emitted: bool = false
+var departure_sky_offset: float = 0.0
+var departure_out_of_view_at: float = -1.0
 
 func _ready() -> void:
 	_build_world()
@@ -242,8 +256,73 @@ void fragment() {
 
 func _process(delta: float) -> void:
 	clock += delta
+	if departing:
+		departure_clock += delta
+		_update_crash_departure()
+		return
 	distance = fposmod(distance + delta * flight_speed, TILE_LENGTH * 100.0)
 	_update_flight(delta)
+
+func begin_crash_departure() -> void:
+	# The sleigh SHOOTS AHEAD of the tracking camera. The camera keeps flying
+	# level across the forest, so nothing visible suggests a fall.
+	if departing:
+		return
+	departing = true
+	departure_emitted = false
+	departure_clock = 0.0
+	departure_out_of_view_at = -1.0
+	departure_start = flight.global_position
+	departure_camera = camera.global_transform
+	departure_sky_offset = sky_group.position.z - camera.global_position.z
+
+func _update_crash_departure() -> void:
+	var t: float = departure_clock
+	# Keep the original camera direction and height. Do not pan down or pitch.
+	var camera_travel: float = flight_speed * departure_camera_speed * t
+	camera.global_transform = Transform3D(
+		departure_camera.basis,
+		departure_camera.origin + Vector3(0.0, 0.0, -camera_travel)
+	)
+	_update_scenery(camera.global_position.z, camera.global_position.z + departure_sky_offset)
+
+	# A genuine acceleration along the existing flight direction (-Z), not a
+	# sideways slide and not a descent. Santa and the reindeer leave the frame.
+	var sleigh_travel: float = flight_speed * t + 0.5 * departure_acceleration * t * t
+	flight.global_position = departure_start + Vector3(0.0, 0.0, -sleigh_travel)
+	# Preserve a subtle flying bob; absolutely no loss of altitude or tumble.
+	flight.rotation = Vector3.ZERO
+	carriage.rotation.x = 0.025 * sin(clock * 1.35)
+	carriage.rotation.z = 0.018 * sin(clock * 0.82)
+	for i in range(deer.size()):
+		var animal: Node3D = deer[i]
+		var phase: float = clock * 11.0 + float(i) * 0.8
+		animal.rotation.x = sin(phase) * 0.055
+		for side in range(2):
+			for leg in range(2):
+				var joint := animal.get_node("Leg%d%d" % [side, leg]) as Node3D
+				joint.rotation.x = sin(phase + float(leg) * PI + float(side)) * 0.62
+
+	# Verify the REAR of the sleigh is beyond the screen edge before finishing.
+	# The rest of the team (four reindeer) is further forward than this point.
+	var rear: Vector3 = flight.to_global(Vector3(0.0, 0.0, 2.8))
+	var projected: Vector2 = camera.unproject_position(rear)
+	var viewport_size: Vector2 = camera.get_viewport().get_visible_rect().size
+	var margin: float = 100.0
+	var outside: bool = camera.is_position_behind(rear) or projected.x < -margin or projected.x > viewport_size.x + margin or projected.y < -margin or projected.y > viewport_size.y + margin
+	if outside:
+		if departure_out_of_view_at < 0.0:
+			departure_out_of_view_at = t
+			flight.hide()
+	else:
+		departure_out_of_view_at = -1.0
+
+	var cleared: bool = departure_out_of_view_at >= 0.0 and t - departure_out_of_view_at >= DEPARTURE_EXIT_GRACE
+	if (cleared or t >= DEPARTURE_MAX_DURATION) and not departure_emitted:
+		# Safe fallback for unusual display aspect ratios. No crash is ever shown.
+		flight.hide()
+		departure_emitted = true
+		departure_finished.emit()
 
 func _update_flight(_delta: float) -> void:
 	flight.position = Vector3(0, 0.13 * sin(clock * 1.2), -distance)
@@ -273,7 +352,12 @@ func _update_flight(_delta: float) -> void:
 	# Track the sleigh from the side, framing the group on the right of the UI.
 	camera.position = flight.position + Vector3(12.4 + 0.38 * sin(clock * 0.25), 3.15 + 0.18 * sin(clock * 0.38), 1.95 + 0.30 * sin(clock * 0.31))
 	camera.look_at(flight.position + Vector3(0, 0.88, 1.95), Vector3.UP)
-	sky_group.position.z = flight.position.z
-	var tile_center: float = floorf(flight.position.z / TILE_LENGTH) * TILE_LENGTH
+	_update_scenery(flight.position.z, flight.position.z)
+
+func _update_scenery(terrain_anchor_z: float, sky_anchor_z: float) -> void:
+	# Recycle the same fixed forest tiles as the camera travels: no jitter or
+	# random tree repositioning each frame, including during the crash.
+	sky_group.position.z = sky_anchor_z
+	var tile_center: float = floorf(terrain_anchor_z / TILE_LENGTH) * TILE_LENGTH
 	for i in range(terrain_tiles.size()):
 		terrain_tiles[i].position.z = tile_center + float(i - 2) * TILE_LENGTH

@@ -15,15 +15,18 @@ func _ready() -> void:
 	else:
 		rng.seed = generation_seed
 	active_seed = rng.seed
-	# Puntos sobre el suelo, separados de árboles, montículos, accidente,
-	# acceso al bosque y zona de montaje. Cada punto se utiliza una sola vez.
+	# Distribute the five loose props across five distinct areas of the clearing.
+	# A small jitter keeps every playthrough different without stacking items.
+	# The sectors avoid the snowman, crash site, tree trunks and forest entry.
 	var points: Array[Vector2] = [
-		Vector2(-2.8, 4.0), Vector2(2.8, 4.65),
-		Vector2(-2.3, 6.0), Vector2(0.0, 5.65), Vector2(2.1, 6.35),
-		Vector2(-1.8, 8.0), Vector2(0.3, 7.65), Vector2(2.15, 8.3),
-		Vector2(-2.1, 10.15), Vector2(0.0, 10.65), Vector2(2.1, 10.4),
-		Vector2(-2.1, -3.65), Vector2(2.5, -3.65)
+		Vector2(-2.55, 4.25),  # front left
+		Vector2(2.50, 4.50),   # front right
+		Vector2(-1.85, 7.45),  # rear left, inside the tree line
+		Vector2(1.85, 7.85),   # rear right, inside the tree line
+		Vector2(0.0, 10.15),  # far center
 	]
+	for i in range(points.size()):
+		points[i] += Vector2(rng.randf_range(-0.25, 0.25), rng.randf_range(-0.33, 0.33))
 	_shuffle(points, rng)
 	var items: Array[Node3D] = [$LargeSnowball, $MediumSnowball, $SnowmanHead, $OptionalInteractions/SpilledGift, $OptionalInteractions/LooseBell]
 	for i in range(items.size()):
