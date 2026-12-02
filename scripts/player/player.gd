@@ -25,6 +25,8 @@ var pickup_transform: Transform3D = Transform3D.IDENTITY
 var drop_requested: bool = false
 # Assigned only in the level 1 clearing; other levels and combat are unchanged.
 var exploration_snowballs: Node3D
+# Optional level-specific gift placement; normal Q behaviour remains unchanged.
+var placement_delegate: Node
 
 
 func _ready() -> void:
@@ -153,6 +155,9 @@ func set_controls_enabled(value: bool) -> void:
 # Q deja la pieza delante del duende, sobre una superficie válida.
 # Se conserva StaticBody3D: no hay caída ni rodamiento físicos todavía.
 func drop_held_item() -> void:
+	if is_instance_valid(placement_delegate) and placement_delegate.has_method("try_drop_carried"):
+		if bool(placement_delegate.call("try_drop_carried", self)):
+			return
 	if not is_instance_valid(held_item) or not is_instance_valid(pickup_parent):
 		return
 	var item := held_item as StaticBody3D
