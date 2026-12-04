@@ -12,6 +12,18 @@ const TEXT_ES := {
 	"You need the Christmas lights to cross the forest.": "Necesitas las luces navideñas para cruzar el bosque.",
 	"Pick up the lights before continuing.": "Recupera las luces antes de continuar.",
 	"Level 1 complete - Cabin reached (prototype)": "Nivel 1 completado - Llegada a la cabaña (prototipo)",
+	"Cabin prototype · Follow the lantern to the right of the cabin.": "Cabaña provisional · Sigue el farol a la derecha de la cabaña.",
+	"Follow the snowy path back to the woods.": "Vuelve al bosque por el sendero nevado.",
+	"Follow the lanterns uphill.": "Sigue los faroles ladera arriba.",
+	"RUN · Shift to sprint · Space to jump": "CORRE · Shift para esprintar · Espacio para saltar",
+	"E · Look at the sleigh and push.": "E · Mira el trineo y empújalo.",
+	"Follow the blue lights to the summit.": "Sigue los faroles azules hacia la cima.",
+	"Everything is fine.": "Todo está bien.",
+	"Caught by the elf.\n\nR · Try again": "El elfo te alcanzó.\n\nR · Reintentar",
+	"You fell into the ravine.\n\nR · Try again": "Caíste al barranco.\n\nR · Reintentar",
+	"Destroy the snowmen · %d/%d · Left click": "Rompe los muñecos de nieve · %d/%d · Clic izquierdo",
+	"Return to the cabin below.": "Regresa a la cabaña al pie de la ladera.",
+	"The summit is silent. Return downhill along the center of the trail.": "La cima quedó en silencio. Baja por el centro del sendero.",
 }
 var current_locale: String = "en"
 var menu: Control
