@@ -1,6 +1,6 @@
 extends Node3D
 ## Level 04: gifts + fallen baubles form steps; tangled lights unroll to the sack.
-## Independent F6 prototype until Levels 02 and 03 are connected.
+## Can be tested independently with F6 or reached from the Level 3 slope.
 
 const GIFT = preload("res://scripts/components/summit_gift.gd")
 const DECOR = preload("res://scripts/components/summit_decor_item.gd")
@@ -11,6 +11,7 @@ const DESTRUCTIBLE = preload("res://scripts/components/destructible.gd")
 const SNOW_PINE = preload("res://scenes/art/level_01/snow_pine.tscn")
 const RETRO_FX = preload("res://scenes/components/retro_effects.tscn")
 const PLACE_AUDIO = preload("res://assets/audio/placement_bell.wav")
+const LEVEL_03 := "res://scenes/levels/level_03_chase.tscn"
 
 # Long, walkable snowy hillside, not a vertical cliff.
 const SLOPE_START_Z: float = 2.50
@@ -63,6 +64,7 @@ var preview_location: Vector3 = Vector3.ZERO
 var cinematic: bool = false
 var reveal_done: bool = false
 var clear_complete: bool = false
+var leaving_for_slope: bool = false
 var preview_valid_material: StandardMaterial3D
 var preview_invalid_material: StandardMaterial3D
 
@@ -111,8 +113,14 @@ func get_travel_items() -> Node3D:
 	return gifts_parent
 
 func prepare_travel_arrival() -> void:
+	leaving_for_slope = false
 	player.global_position = Vector3(0, 0.06, 8.5)
 	player.rotation.y = 0.0
+	head.rotation.x = 0.0
+	player.velocity = Vector3.ZERO
+
+func travel_failed() -> void:
+	leaving_for_slope = false
 
 func _create_environment() -> void:
 	var environment_node := WorldEnvironment.new()
@@ -703,6 +711,8 @@ func _start_wind() -> void:
 	wind.play()
 
 func _physics_process(_delta: float) -> void:
+	if leaving_for_slope or LevelManager.travel_busy:
+		return
 	if cinematic or not is_instance_valid(player):
 		preview.hide()
 		return
@@ -713,6 +723,9 @@ func _physics_process(_delta: float) -> void:
 	else:
 		preview.hide()
 		_update_descent_hint()
+		if clear_complete and player.global_position.z >= 11.0 and absf(player.global_position.x) < 4.0:
+			leaving_for_slope = true
+			LevelManager.travel_between.call_deferred(3, LEVEL_03)
 
 func _update_preview() -> void:
 	var item := player.get("held_item") as Node3D
@@ -870,7 +883,7 @@ func _update_ascent_hint() -> void:
 
 func _update_descent_hint() -> void:
 	if clear_complete:
-		_set_hint("The summit is silent. Continue back down the mountain.")
+		_set_hint(tr("The summit is silent. Return downhill along the center of the trail."))
 		return
 	var target: Object = _looked_at()
 	if target == sack and not bool(sack.get("thrown")):
@@ -955,7 +968,7 @@ func _on_target_destroyed(_id: StringName) -> void:
 		if not bool(gift.get("is_destroyed")):
 			return
 	clear_complete = true
-	_set_hint("The summit is empty. Continue down toward the Level 3 slope (not yet connected).")
+	_update_descent_hint()
 
 func _settle_floating_gifts() -> void:
 	# If supporting gifts are destroyed, upper gifts settle instead of levitating.

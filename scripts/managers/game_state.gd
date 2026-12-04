@@ -5,6 +5,7 @@ enum Phase { ASCENT, DESCENT, COMBAT }
 var phase: Phase = Phase.ASCENT
 var current_level: int = 1
 var level_01_completed: bool = false
+var level_03_completed: bool = false
 var carried_item_id: StringName = &""
 var carried_item_pending: bool = false
 var skin_color: StringName = &"red"
@@ -31,6 +32,7 @@ func reset_run() -> void:
 	phase = Phase.ASCENT
 	current_level = 1
 	level_01_completed = false
+	level_03_completed = false
 	carried_item_id = &""
 	carried_item_pending = false
 	skin_color = &"red"

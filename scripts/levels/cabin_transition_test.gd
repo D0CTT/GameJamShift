@@ -1,11 +1,15 @@
 extends Node3D
-## Exterior de prueba. Volver por el camino conecta con la instancia del bosque.
+## Exterior provisional. El paso lateral representa la salida al patio trasero.
 @export var debug_start_with_lights: bool = false
-@export var debug_allow_descent: bool = true
+@export var debug_allow_descent: bool = false
 var descent_hint: Label
 @export_file("*.tscn") var previous_level_scene: String = "res://tests/test_level_01.tscn"
+@export_file("*.tscn") var next_level_scene: String = "res://scenes/levels/level_03_chase.tscn"
 @onready var player: CharacterBody3D = $Player
 @onready var items: Node3D = $WorldItems
+@onready var route_hint: Label = $RouteOverlay/Hint
+@onready var pine_lights: Marker3D = $CabinExterior/Pine/LightsMount
+var leaving := false
 
 func _ready() -> void:
 	if debug_allow_descent:
@@ -53,13 +57,21 @@ func _update_phase_hud() -> void:
 	objective.add_theme_color_override("font_color", Color(1, 0.23, 0.26) if down else Color.WHITE)
 	if is_instance_valid(descent_hint):
 		descent_hint.visible = GameState.level_01_completed and not down
+	route_hint.text = "Follow the snowy path back to the woods." if down else "Cabin prototype · Follow the lantern to the right of the cabin."
 
 func _physics_process(_delta: float) -> void:
-	if LevelManager.travel_busy:
+	if leaving or LevelManager.travel_busy:
+		return
+	var position_on_path := player.global_position
+	if GameState.phase == GameState.Phase.ASCENT and position_on_path.x > 3.35 and position_on_path.z < -5.95:
+		player.call("try_place", &"powered_lights", pine_lights)
+		leaving = true
+		LevelManager.travel_between.call_deferred(3, next_level_scene)
 		return
 	# Cruza ANTES de las barreras laterales de nieve. Toda la anchura es válida:
 	# no se exige pisar una franja estrecha ni llevar luces en la mano.
-	if player.global_position.z >= 6.2:
+	if position_on_path.z >= 6.2:
+		leaving = true
 		LevelManager.travel_between.call_deferred(1, previous_level_scene)
 
 func get_travel_player() -> Node3D:
@@ -69,8 +81,17 @@ func get_travel_items() -> Node3D:
 	return items
 
 func prepare_travel_arrival() -> void:
+	leaving = false
 	_update_phase_hud()
-	player.global_position = Vector3(0.0, 0.05, 3.8)
-	player.rotation.y = 0.0
+	var from_slope := GameState.phase == GameState.Phase.DESCENT and GameState.level_03_completed
+	player.global_position = Vector3(4.5, 0.05, -5.15) if from_slope else Vector3(0.0, 0.05, 3.8)
+	player.rotation.y = PI if from_slope else 0.0
 	(player.get_node("Head") as Node3D).rotation.x = 0.0
 	player.velocity = Vector3.ZERO
+	if from_slope:
+		# Interior y objetivos del nivel 2 se integrarán con su escena definitiva.
+		for light_set in pine_lights.get_children():
+			light_set.queue_free()
+
+func travel_failed() -> void:
+	leaving = false
