@@ -1,0 +1,39 @@
+Cambios aplicados al Nivel 2 (cabaña)
+====================================
+
+1) Corrección de errores del debugger
+- Corregido el error rojo de string formatting en scripts/levels/level_02_cabin.gd (_update_hud).
+- Corregido el warning de variable shadowed en scripts/levels/level_02_art.gd (_simple_door usa node_name correctamente).
+- La lógica del HUD ahora actualiza objetivos según el nuevo flujo del nivel.
+
+2) Nuevo flujo del nivel 2
+- Para entrar a la cabaña solo hace falta:
+  a) coger la wreath/corona,
+  b) revelar la llave oculta,
+  c) colocar la wreath en la puerta,
+  d) usar la llave.
+- El árbol que se decora con las luces está DENTRO de la cabaña.
+- Al colocar las luces, se enciende la iluminación de la cabaña.
+- Después hay que colgar 3 calcetines.
+- Al colgarlos, se abre el acceso a la habitación trasera.
+- En la habitación trasera aparecen cadáveres de elfos con sangre.
+- Tras inspeccionarlos, interactuar con la puerta trasera transiciona al nivel 3.
+
+3) Modelos sustituidos por los tuyos
+- Llave: assets/models/level_02/llave_godot_3d.glb
+- Corona: assets/models/level_02/corona_godot_3d.glb
+- Calcetín: assets/models/level_02/calcetin_godot_3d.glb
+
+4) Arte y navegación
+- La escena test_level_02_transition.tscn ahora abre la escena real del nivel 2 para que la cabaña coincida visualmente.
+- La cabaña está rodeada por árboles/bloqueos laterales para evitar rodearla y forzar el paso por dentro.
+- Se ha mejorado la iluminación interior para ver mejor la sala principal y la habitación de los cadáveres.
+
+5) Archivos principales modificados
+- scripts/levels/level_02_cabin.gd
+- scripts/levels/level_02_art.gd
+- tests/test_level_02_transition.tscn
+- assets/models/level_02/*.glb
+
+Nota
+- Al abrir el proyecto, Godot reimportará automáticamente los .glb nuevos.

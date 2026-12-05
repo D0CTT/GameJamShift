@@ -1,0 +1,112 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/components/pickup.gd" id="ext1"]
+[ext_resource type="PackedScene" path="res://assets/models/level_02/corona_godot_3d.glb" id="ext2"]
+[ext_resource type="PackedScene" path="res://assets/models/level_02/llave_godot_3d.glb" id="ext3"]
+[ext_resource type="Script" path="res://scripts/components/cabin_action.gd" id="ext4"]
+
+[sub_resource type="StandardMaterial3D" id="Sub0001"]
+albedo_color = Color(0.29, 0.045, 0.075, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="Sub0002"]
+size = Vector3(2.0, 0.035, 0.87)
+material = SubResource("Sub0001")
+
+[sub_resource type="StandardMaterial3D" id="Sub0003"]
+albedo_color = Color(0.73, 0.83, 0.91, 1)
+roughness = 0.86
+
+[sub_resource type="SphereMesh" id="Sub0004"]
+radius = 0.46
+height = 0.92
+radial_segments = 8
+rings = 4
+material = SubResource("Sub0003")
+
+[sub_resource type="BoxShape3D" id="Sub0005"]
+size = Vector3(0.62, 0.22, 0.62)
+
+[sub_resource type="BoxShape3D" id="Sub0006"]
+size = Vector3(0.39, 0.14, 0.29)
+
+[sub_resource type="BoxShape3D" id="Sub0007"]
+size = Vector3(0.6, 0.54, 0.32)
+
+[node name="CabinEntrance" type="Node3D"]
+
+[node name="EntryMat" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0002")
+position = Vector3(0.0, 0.032, -2.8)
+
+[node name="SnowMound0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0004")
+position = Vector3(-2.8, 0.015, -1.2)
+scale = Vector3(1.15, 0.18, 1.05)
+
+[node name="SnowMound1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0004")
+position = Vector3(-1.69, 0.015, -1.75)
+scale = Vector3(1.15, 0.18, 1.05)
+
+[node name="SnowMound2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0004")
+position = Vector3(-0.58, 0.015, -2.3)
+scale = Vector3(1.15, 0.18, 1.05)
+
+[node name="SnowMound3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0004")
+position = Vector3(0.53, 0.015, -1.2)
+scale = Vector3(1.15, 0.18, 1.05)
+
+[node name="SnowMound4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0004")
+position = Vector3(1.64, 0.015, -1.75)
+scale = Vector3(1.15, 0.18, 1.05)
+
+[node name="SnowMound5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0004")
+position = Vector3(2.75, 0.015, -2.3)
+scale = Vector3(1.15, 0.18, 1.05)
+
+[node name="WreathPickup" type="StaticBody3D" parent="."]
+script = ExtResource("ext1")
+item_id = &"cabin_wreath"
+position = Vector3(0.48, 0.13, -2.82)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WreathPickup"]
+shape = SubResource("Sub0005")
+position = Vector3(0.0, 0.0, 0.0)
+
+[node name="Visual" type="Node3D" parent="WreathPickup"]
+
+[node name="Model" parent="WreathPickup/Visual" instance=ExtResource("ext2")]
+scale = Vector3(0.38, 0.38, 0.38)
+rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+
+[node name="KeyPickup" type="StaticBody3D" parent="."]
+script = ExtResource("ext1")
+item_id = &"cabin_key"
+position = Vector3(-0.25, 0.12, -2.82)
+visible = false
+collision_layer = 0
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="KeyPickup"]
+shape = SubResource("Sub0006")
+position = Vector3(0.0, 0.0, 0.0)
+
+[node name="Visual" type="Node3D" parent="KeyPickup"]
+
+[node name="Model" parent="KeyPickup/Visual" instance=ExtResource("ext3")]
+scale = Vector3(0.21, 0.21, 0.21)
+rotation_degrees = Vector3(90.0, 0.0, 0.0)
+
+[node name="WreathHook" type="StaticBody3D" parent="."]
+script = ExtResource("ext4")
+position = Vector3(0.0, 1.52, -3.48)
+action_id = &"wreath_hook"
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WreathHook"]
+shape = SubResource("Sub0007")
+position = Vector3(0.0, 0.0, 0.0)

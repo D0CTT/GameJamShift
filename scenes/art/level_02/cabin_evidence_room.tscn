@@ -1,0 +1,172 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/art/characters/fallen_elf.tscn" id="ext1"]
+[ext_resource type="Script" path="res://scripts/components/cabin_action.gd" id="ext2"]
+
+[sub_resource type="StandardMaterial3D" id="Sub0001"]
+albedo_color = Color(0.16, 0.1, 0.08, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="Sub0002"]
+size = Vector3(4.4, 0.02, 3.0)
+material = SubResource("Sub0001")
+
+[sub_resource type="StandardMaterial3D" id="Sub0003"]
+albedo_color = Color(0.32, 0.02, 0.055, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="Sub0004"]
+top_radius = 0.45
+bottom_radius = 0.48
+height = 0.008
+radial_segments = 12
+material = SubResource("Sub0003")
+
+[sub_resource type="CylinderMesh" id="Sub0005"]
+top_radius = 0.08
+bottom_radius = 0.08
+height = 0.006
+radial_segments = 9
+material = SubResource("Sub0003")
+
+[sub_resource type="CylinderMesh" id="Sub0006"]
+top_radius = 0.105
+bottom_radius = 0.105
+height = 0.006
+radial_segments = 9
+material = SubResource("Sub0003")
+
+[sub_resource type="CylinderMesh" id="Sub0007"]
+top_radius = 0.13
+bottom_radius = 0.13
+height = 0.006
+radial_segments = 9
+material = SubResource("Sub0003")
+
+[sub_resource type="CylinderMesh" id="Sub0008"]
+top_radius = 0.155
+bottom_radius = 0.155
+height = 0.006
+radial_segments = 9
+material = SubResource("Sub0003")
+
+[sub_resource type="BoxShape3D" id="Sub0009"]
+size = Vector3(3.5, 1.05, 2.45)
+
+[node name="EvidenceRoom" type="Node3D"]
+
+[node name="EvidenceRug" type="MeshInstance3D" parent="."]
+mesh = SubResource("Sub0002")
+position = Vector3(0.0, 0.085, -13.75)
+
+[node name="ElfCorpse0" type="Node3D" parent="."]
+position = Vector3(-1.35, 0.14, -13.2)
+rotation_degrees = Vector3(0.0, 16.0, 0.0)
+
+[node name="LyingPose" type="Node3D" parent="ElfCorpse0"]
+rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+
+[node name="FallenElf" parent="ElfCorpse0/LyingPose" instance=ExtResource("ext1")]
+position = Vector3(0.0, -0.55, 0.0)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[node name="BloodPool0" type="MeshInstance3D" parent="."]
+position = Vector3(-1.3, 0.103, -13.08)
+mesh = SubResource("Sub0004")
+scale = Vector3(1.25, 1.0, 0.77)
+
+[node name="BloodDrop0_0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.9, 0.103, -13.08)
+mesh = SubResource("Sub0005")
+
+[node name="BloodDrop0_1" type="MeshInstance3D" parent="."]
+position = Vector3(-1.620457, 0.103, -12.876519)
+mesh = SubResource("Sub0006")
+
+[node name="BloodDrop0_2" type="MeshInstance3D" parent="."]
+position = Vector3(-1.186535, 0.103, -13.406034)
+mesh = SubResource("Sub0007")
+
+[node name="BloodDrop0_3" type="MeshInstance3D" parent="."]
+position = Vector3(-1.161346, 0.103, -12.76108)
+mesh = SubResource("Sub0008")
+
+[node name="ElfCorpse1" type="Node3D" parent="."]
+position = Vector3(0.25, 0.14, -14.12)
+rotation_degrees = Vector3(0.0, -33.0, 0.0)
+
+[node name="LyingPose" type="Node3D" parent="ElfCorpse1"]
+rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+
+[node name="FallenElf" parent="ElfCorpse1/LyingPose" instance=ExtResource("ext1")]
+position = Vector3(0.0, -0.55, 0.0)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[node name="BloodPool1" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.103, -14.0)
+mesh = SubResource("Sub0004")
+scale = Vector3(1.25, 1.0, 0.77)
+
+[node name="BloodDrop1_0" type="MeshInstance3D" parent="."]
+position = Vector3(0.396121, 0.103, -13.7139)
+mesh = SubResource("Sub0005")
+
+[node name="BloodDrop1_1" type="MeshInstance3D" parent="."]
+position = Vector3(-0.194583, 0.103, -14.119266)
+mesh = SubResource("Sub0006")
+
+[node name="BloodDrop1_2" type="MeshInstance3D" parent="."]
+position = Vector3(0.564068, 0.103, -14.095001)
+mesh = SubResource("Sub0007")
+
+[node name="BloodDrop1_3" type="MeshInstance3D" parent="."]
+position = Vector3(-0.060805, 0.103, -13.728514)
+mesh = SubResource("Sub0008")
+
+[node name="ElfCorpse2" type="Node3D" parent="."]
+position = Vector3(1.27, 0.14, -13.4)
+rotation_degrees = Vector3(0.0, 48.0, 0.0)
+
+[node name="LyingPose" type="Node3D" parent="ElfCorpse2"]
+rotation_degrees = Vector3(-90.0, 0.0, 0.0)
+
+[node name="FallenElf" parent="ElfCorpse2/LyingPose" instance=ExtResource("ext1")]
+position = Vector3(0.0, -0.55, 0.0)
+scale = Vector3(0.9, 0.9, 0.9)
+
+[node name="BloodPool2" type="MeshInstance3D" parent="."]
+position = Vector3(1.32, 0.103, -13.28)
+mesh = SubResource("Sub0004")
+scale = Vector3(1.25, 1.0, 0.77)
+
+[node name="BloodDrop2_0" type="MeshInstance3D" parent="."]
+position = Vector3(1.153541, 0.103, -12.970839)
+mesh = SubResource("Sub0005")
+
+[node name="BloodDrop2_1" type="MeshInstance3D" parent="."]
+position = Vector3(1.235682, 0.103, -13.61236)
+mesh = SubResource("Sub0006")
+
+[node name="BloodDrop2_2" type="MeshInstance3D" parent="."]
+position = Vector3(1.621561, 0.103, -13.056625)
+mesh = SubResource("Sub0007")
+
+[node name="BloodDrop2_3" type="MeshInstance3D" parent="."]
+position = Vector3(0.921131, 0.103, -13.305551)
+mesh = SubResource("Sub0008")
+
+[node name="InspectBodies" type="StaticBody3D" parent="."]
+script = ExtResource("ext2")
+position = Vector3(0.0, 0.66, -13.55)
+action_id = &"inspect_clothes"
+collision_layer = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="InspectBodies"]
+shape = SubResource("Sub0009")
+position = Vector3(0.0, 0.0, 0.0)
+
+[node name="EvidenceCeilingLight" type="OmniLight3D" parent="."]
+position = Vector3(0.0, 2.26, -13.45)
+light_color = Color(1.0, 0.85, 0.73, 1)
+light_energy = 0.12
+omni_range = 7.5

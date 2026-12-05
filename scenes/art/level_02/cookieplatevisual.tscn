@@ -1,0 +1,43 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_cream"]
+albedo_color = Color(0.91, 0.83, 0.68, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_cookie"]
+albedo_color = Color(0.43, 0.28, 0.17, 1)
+roughness = 0.88
+
+[sub_resource type="CylinderMesh" id="Shape0"]
+bottom_radius = 0.24
+top_radius = 0.24
+height = 0.045
+radial_segments = 8
+
+[sub_resource type="CylinderMesh" id="Shape1"]
+bottom_radius = 0.103
+top_radius = 0.103
+height = 0.045
+radial_segments = 8
+
+[node name="CookiePlateVisual" type="Node3D"]
+
+[node name="Plate" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.045, 0)
+mesh = SubResource("Shape0")
+material_override = SubResource("Mat_cream")
+
+[node name="Cookie0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.12, 0.015, -0.04)
+mesh = SubResource("Shape1")
+material_override = SubResource("Mat_cookie")
+
+[node name="Cookie1" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.035, -0.005)
+mesh = SubResource("Shape1")
+material_override = SubResource("Mat_cookie")
+
+[node name="Cookie2" type="MeshInstance3D" parent="."]
+position = Vector3(0.12, 0.055, 0.03)
+mesh = SubResource("Shape1")
+material_override = SubResource("Mat_cookie")

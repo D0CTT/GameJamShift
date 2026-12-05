@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/levels/level_02_cabin.tscn" id="1"]
+
+[node name="Level02Cabin" instance=ExtResource("1")]
+debug_start_with_lights = true
+debug_allow_descent = true

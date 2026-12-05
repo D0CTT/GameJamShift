@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/components/destructible.gd" id="ext1"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/milkglassvisual.tscn" id="ext2"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cookieplatevisual.tscn" id="ext3"]
+
+[sub_resource type="BoxShape3D" id="Sub0001"]
+size = Vector3(0.37, 0.31, 0.33)
+
+[sub_resource type="BoxShape3D" id="Sub0002"]
+size = Vector3(0.55, 0.28, 0.48)
+
+[node name="CabinDescentProps" type="Node3D"]
+
+[node name="MilkGlass" type="StaticBody3D" parent="."]
+script = ExtResource("ext1")
+position = Vector3(1.93, 0.73, -9.35)
+object_id = &"cabin_milk"
+style = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MilkGlass"]
+shape = SubResource("Sub0001")
+position = Vector3(0.0, 0.0, 0.0)
+
+[node name="Visual" type="Node3D" parent="MilkGlass"]
+
+[node name="Model" parent="MilkGlass/Visual" instance=ExtResource("ext2")]
+
+[node name="Cookies" type="StaticBody3D" parent="."]
+script = ExtResource("ext1")
+position = Vector3(2.57, 0.67, -9.34)
+object_id = &"cabin_cookies"
+style = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Cookies"]
+shape = SubResource("Sub0002")
+position = Vector3(0.0, 0.0, 0.0)
+
+[node name="Visual" type="Node3D" parent="Cookies"]
+
+[node name="Model" parent="Cookies/Visual" instance=ExtResource("ext3")]

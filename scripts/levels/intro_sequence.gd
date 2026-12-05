@@ -14,7 +14,7 @@ var final_pending: bool = false
 var intro_hidden_previews: Array[MeshInstance3D] = []
 
 @export var play_intro := true
-@export_file("*.tscn") var next_level_scene: String = "res://tests/test_level_02_transition.tscn"
+@export_file("*.tscn") var next_level_scene: String = "res://scenes/levels/level_02_cabin.tscn"
 @onready var player: CharacterBody3D = $Level/Clearing/Player
 @onready var head: Node3D = $Level/Clearing/Player/Head
 @onready var camera: Camera3D = $Level/Clearing/Player/Head/Camera3D

@@ -10,6 +10,7 @@ var carried_item_id: StringName = &""
 var carried_item_pending: bool = false
 var skin_color: StringName = &"red"
 var destroyed_objects: Dictionary = {}
+var cabin_flags: Dictionary = {} # Level 02 ascension state; retained on the way back.
 
 func complete_level_01(item_id: StringName) -> void:
 	level_01_completed = true
@@ -37,3 +38,4 @@ func reset_run() -> void:
 	carried_item_pending = false
 	skin_color = &"red"
 	destroyed_objects.clear()
+	cabin_flags.clear()

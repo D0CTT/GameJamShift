@@ -1,0 +1,25 @@
+NIVEL 2 - REVISION EDITABLE v4 - 05/12/2026
+========================================
+
+Objetivo: corregir la distribución de los elfos, sangre, luces, calcetines,
+corona, bosque y permitir editar todo el nivel 2 visualmente en Godot.
+
+Archivos modificados respecto a la v3:
+- scenes/levels/level_02_cabin.tscn
+- scripts/levels/level_02_art.gd
+- scripts/levels/level_02_cabin.gd
+- NIVEL_02_LEEME.md
+
+Escenas nuevas editables en res://scenes/art/level_02/:
+- cabin_environment.tscn
+- cabin_forest.tscn
+- cabin_shell.tscn
+- cabin_entrance.tscn
+- cabin_indoor_tree.tscn
+- cabin_main_room.tscn
+- cabin_evidence_room.tscn
+- cabin_descent_props.tscn
+
+No se ha modificado la lógica de los niveles 1, 3 o 4.
+Hay que probar con Godot 4.7.2 en tu equipo: el entorno de generación no dispone
+de Godot ejecutable, por lo que la validación es estática.

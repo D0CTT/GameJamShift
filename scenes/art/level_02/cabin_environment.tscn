@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/level_02_art.gd" id="ext1"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_forest.tscn" id="ext2"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_shell.tscn" id="ext3"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_entrance.tscn" id="ext4"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_indoor_tree.tscn" id="ext5"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_main_room.tscn" id="ext6"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_evidence_room.tscn" id="ext7"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_descent_props.tscn" id="ext8"]
+
+[node name="CabinArt" type="Node3D"]
+script = ExtResource("ext1")
+
+[node name="Forest" parent="." instance=ExtResource("ext2")]
+
+[node name="Shell" parent="." instance=ExtResource("ext3")]
+
+[node name="Entrance" parent="." instance=ExtResource("ext4")]
+
+[node name="IndoorTree" parent="." instance=ExtResource("ext5")]
+
+[node name="MainRoom" parent="." instance=ExtResource("ext6")]
+
+[node name="EvidenceRoom" parent="." instance=ExtResource("ext7")]
+
+[node name="DescentProps" parent="." instance=ExtResource("ext8")]

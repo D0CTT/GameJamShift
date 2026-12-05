@@ -15,7 +15,7 @@ const STEPS: Array[AudioStream] = [
 	preload("res://assets/audio/ambience/snow_step_01.wav"),
 	preload("res://assets/audio/ambience/snow_step_03.wav"),
 ]
-const CABIN := "res://tests/test_level_02_transition.tscn"
+const CABIN := "res://scenes/levels/level_02_cabin.tscn"
 const SUMMIT := "res://scenes/levels/level_04_summit.tscn"
 const START := Vector3(0, 0.06, 1.0)
 const HIGH_START := Vector3(-0.88, 3.98, -56.45)

@@ -23,6 +23,34 @@ const TEXT_ES := {
 	"You fell into the ravine.\n\nR · Try again": "Caíste al barranco.\n\nR · Reintentar",
 	"Destroy the snowmen · %d/%d · Left click": "Rompe los muñecos de nieve · %d/%d · Clic izquierdo",
 	"Return to the cabin below.": "Regresa a la cabaña al pie de la ladera.",
+	"E: place the Christmas lights on the pine tree to begin.": "E: coloca las luces navideñas en el pino para comenzar.",
+	"Pick up a stocking and hang it on any empty hook.": "Recoge una bota y cuélgala en cualquier gancho libre.",
+	"First decorate the pine with the Christmas lights.": "Primero decora el pino con las luces navideñas.",
+	"The rain has just started. Look at your hands...": "Acaba de comenzar la lluvia. Mira tus manos...",
+	"The Christmas tree is already decorated.": "El árbol de Navidad ya está decorado.",
+	"Bring the glowing Christmas lights from the forest.": "Trae las luces encendidas del bosque.",
+	"A shadow in the window... Was somebody watching?": "Una sombra en la ventana... ¿Había alguien mirando?",
+	"The rain has washed the red paint away. Your skin is green.": "La lluvia ha borrado la pintura roja. Ahora tu piel es verde.",
+	"A key was hidden beneath the wreath. Hang the wreath first.": "Había una llave debajo de la corona. Primero cuelga la corona.",
+	"The wreath is already hanging.": "La corona ya está colgada.",
+	"Pick up the wreath from the doormat.": "Recoge la corona del felpudo.",
+	"Three knocks from inside. Take the key to open the door.": "Tres golpes desde el interior. Usa la llave para abrir.",
+	"The cabin door is already open.": "La puerta de la cabaña ya está abierta.",
+	"The empty door needs a Christmas wreath.": "La puerta necesita una corona navideña.",
+	"Find the key hidden under the wreath.": "Busca la llave oculta bajo la corona.",
+	"Inside, three stockings lie scattered by the fireplace.": "Dentro hay tres botas navideñas repartidas junto a la chimenea.",
+	"Hang all three stockings by the fireplace first.": "Primero cuelga las tres botas en la chimenea.",
+	"Something terrible happened here. Examine the clothes.": "Aquí ha pasado algo terrible. Examina la ropa.",
+	"This stocking is already hanging.": "Esta bota ya está colgada.",
+	"The passage has opened. What is behind that door?": "El pasillo se ha abierto. ¿Qué habrá tras esa puerta?",
+	"Blood on the elves' clothes... The back door leads uphill.": "Sangre en la ropa de los elfos... La puerta trasera conduce montaña arriba.",
+	"Bloodstained elf clothing. Your friends were here. Find the back door!": "Ropa de elfos ensangrentada. Tus amigos estuvieron aquí. ¡Busca la puerta trasera!",
+	"Follow the path out to the mountain.": "Sigue el camino hacia la montaña.",
+	"Follow the path towards the mountain. Something is waiting.": "Sigue el sendero de la montaña. Hay algo esperando.",
+	"Smash the glowing Christmas decorations · Left click": "Rompe las decoraciones navideñas iluminadas · Clic izquierdo",
+	"Destroy every red-glowing decoration. Left click to punch.": "Destruye todas las decoraciones marcadas en rojo. Clic izquierdo para golpear.",
+	"The Christmas decorations are gone. Return through the forest.": "Ya no queda decoración navideña. Regresa por el bosque.",
+
 	"The summit is silent. Return downhill along the center of the trail.": "La cima quedó en silencio. Baja por el centro del sendero.",
 }
 var current_locale: String = "en"
@@ -95,7 +123,7 @@ func _close_menu() -> void:
 	menu.hide()
 	menu_open = false
 	get_tree().paused = previously_paused
-	Input.mouse_mode = previous_mouse_mode
+	Input.mouse_mode = previous_mouse_mode as Input.MouseMode
 
 func _update_buttons() -> void:
 	if not is_instance_valid(english_button) or not is_instance_valid(spanish_button):

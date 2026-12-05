@@ -1,0 +1,663 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/components/cabin_pine.gd" id="ext1"]
+
+[sub_resource type="CapsuleShape3D" id="Sub0001"]
+radius = 0.72
+height = 2.35
+
+[sub_resource type="StandardMaterial3D" id="Sub0002"]
+albedo_color = Color(0.16, 0.1, 0.08, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="Sub0003"]
+bottom_radius = 0.18
+top_radius = 0.11
+height = 1.64
+radial_segments = 7
+material = SubResource("Sub0002")
+
+[sub_resource type="StandardMaterial3D" id="Sub0004"]
+albedo_color = Color(0.07, 0.23, 0.17, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="Sub0005"]
+bottom_radius = 1.15
+top_radius = 0.03
+height = 1.15
+radial_segments = 7
+material = SubResource("Sub0004")
+
+[sub_resource type="StandardMaterial3D" id="Sub0006"]
+albedo_color = Color(0.12, 0.33, 0.23, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="Sub0007"]
+bottom_radius = 0.91
+top_radius = 0.03
+height = 1.15
+radial_segments = 7
+material = SubResource("Sub0006")
+
+[sub_resource type="CylinderMesh" id="Sub0008"]
+bottom_radius = 0.67
+top_radius = 0.03
+height = 1.15
+radial_segments = 7
+material = SubResource("Sub0004")
+
+[sub_resource type="CylinderMesh" id="Sub0009"]
+bottom_radius = 0.43
+top_radius = 0.03
+height = 1.15
+radial_segments = 7
+material = SubResource("Sub0006")
+
+[sub_resource type="StandardMaterial3D" id="Sub0010"]
+albedo_color = Color(1.0, 0.71, 0.3, 1)
+roughness = 0.86
+emission_enabled = true
+emission = Color(1.0, 0.71, 0.3, 1)
+emission_energy_multiplier = 1.65
+
+[sub_resource type="SphereMesh" id="Sub0011"]
+radius = 0.17
+height = 0.34
+radial_segments = 8
+rings = 4
+material = SubResource("Sub0010")
+
+[sub_resource type="StandardMaterial3D" id="Sub0012"]
+albedo_color = Color(0.7, 0.12, 0.16, 1)
+roughness = 0.86
+emission_enabled = true
+emission = Color(0.7, 0.12, 0.16, 1)
+emission_energy_multiplier = 1.65
+
+[sub_resource type="SphereMesh" id="Sub0013"]
+radius = 0.058
+height = 0.116
+radial_segments = 8
+rings = 4
+material = SubResource("Sub0012")
+
+[sub_resource type="StandardMaterial3D" id="Sub0014"]
+albedo_color = Color(0.16, 0.46, 0.3, 1)
+roughness = 0.86
+emission_enabled = true
+emission = Color(0.16, 0.46, 0.3, 1)
+emission_energy_multiplier = 1.65
+
+[sub_resource type="SphereMesh" id="Sub0015"]
+radius = 0.058
+height = 0.116
+radial_segments = 8
+rings = 4
+material = SubResource("Sub0014")
+
+[sub_resource type="SphereMesh" id="Sub0016"]
+radius = 0.058
+height = 0.116
+radial_segments = 8
+rings = 4
+material = SubResource("Sub0010")
+
+[sub_resource type="StandardMaterial3D" id="Sub0017"]
+albedo_color = Color(0.29, 0.57, 0.78, 1)
+roughness = 0.86
+emission_enabled = true
+emission = Color(0.29, 0.57, 0.78, 1)
+emission_energy_multiplier = 1.65
+
+[sub_resource type="SphereMesh" id="Sub0018"]
+radius = 0.058
+height = 0.116
+radial_segments = 8
+rings = 4
+material = SubResource("Sub0017")
+
+[sub_resource type="CylinderMesh" id="Sub0019"]
+bottom_radius = 0.012
+top_radius = 0.012
+height = 1.0
+radial_segments = 5
+material = SubResource("Sub0002")
+
+[node name="ChristmasPine" type="StaticBody3D"]
+script = ExtResource("ext1")
+object_id = &"cabin_pine"
+style = 1
+position = Vector3(2.1, 0.0, -5.62)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Sub0001")
+position = Vector3(0.0, 1.18, 0.0)
+
+[node name="Visual" type="Node3D" parent="."]
+
+[node name="Trunk" type="MeshInstance3D" parent="Visual"]
+mesh = SubResource("Sub0003")
+position = Vector3(0.0, 0.82, 0.0)
+
+[node name="Branches0" type="MeshInstance3D" parent="Visual"]
+mesh = SubResource("Sub0005")
+position = Vector3(0.0, 0.94, 0.0)
+
+[node name="Branches1" type="MeshInstance3D" parent="Visual"]
+mesh = SubResource("Sub0007")
+position = Vector3(0.0, 1.48, 0.0)
+
+[node name="Branches2" type="MeshInstance3D" parent="Visual"]
+mesh = SubResource("Sub0008")
+position = Vector3(0.0, 2.02, 0.0)
+
+[node name="Branches3" type="MeshInstance3D" parent="Visual"]
+mesh = SubResource("Sub0009")
+position = Vector3(0.0, 2.56, 0.0)
+
+[node name="Star" type="MeshInstance3D" parent="Visual"]
+mesh = SubResource("Sub0011")
+position = Vector3(0.0, 2.87, 0.0)
+scale = Vector3(1.0, 1.25, 0.28)
+
+[node name="LightsMount" type="Marker3D" parent="Visual"]
+position = Vector3(0.0, 0.7, 0.0)
+
+[node name="PlacedBulbs" type="Node3D" parent="Visual"]
+visible = false
+
+[node name="Bulb_R0_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(0.9894, 0.78, 0.0)
+
+[node name="Bulb_R0_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(0.948911, 0.829497, 0.393052)
+
+[node name="Bulb_R0_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.720011, 0.85, 0.720011)
+
+[node name="Bulb_R0_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.372652, 0.829497, 0.899661)
+
+[node name="Bulb_R0_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(0.0, 0.78, 0.9486)
+
+[node name="Bulb_R0_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(-0.372652, 0.730503, 0.899661)
+
+[node name="Bulb_R0_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(-0.720011, 0.71, 0.720011)
+
+[node name="Bulb_R0_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(-0.948911, 0.730503, 0.393052)
+
+[node name="Bulb_R0_08" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(-0.9894, 0.78, 0.0)
+
+[node name="Bulb_R0_09" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(-0.879261, 0.829497, -0.364202)
+
+[node name="Bulb_R0_10" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(-0.679211, 0.85, -0.679211)
+
+[node name="Bulb_R0_11" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(-0.384602, 0.829497, -0.928511)
+
+[node name="Bulb_R0_12" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(0.0, 0.78, -1.0302)
+
+[node name="Bulb_R0_13" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(0.384602, 0.730503, -0.928511)
+
+[node name="Bulb_R0_14" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.679211, 0.71, -0.679211)
+
+[node name="Bulb_R0_15" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.879261, 0.730503, -0.364202)
+
+[node name="Wire_R0_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.969156, 0.804749, 0.196526)
+scale = Vector3(1.0, 0.39822, 1.0)
+quaternion = Quaternion(0.658221, 0.0, 0.067804, 0.749766)
+
+[node name="Wire_R0_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.834461, 0.839749, 0.556532)
+scale = Vector3(1.0, 0.399647, 1.0)
+quaternion = Quaternion(0.564207, 0.0, 0.394994, 0.725018)
+
+[node name="Wire_R0_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.546332, 0.839749, 0.809836)
+scale = Vector3(1.0, 0.391603, 1.0)
+quaternion = Quaternion(0.333229, 0.0, 0.64431, 0.688348)
+
+[node name="Wire_R0_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.186326, 0.804749, 0.924131)
+scale = Vector3(1.0, 0.379097, 1.0)
+quaternion = Quaternion(0.097897, 0.0, 0.745453, 0.65933)
+
+[node name="Wire_R0_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.186326, 0.755251, 0.924131)
+scale = Vector3(1.0, 0.379097, 1.0)
+quaternion = Quaternion(-0.097897, 0.0, 0.745453, 0.65933)
+
+[node name="Wire_R0_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.546332, 0.720251, 0.809836)
+scale = Vector3(1.0, 0.391603, 1.0)
+quaternion = Quaternion(-0.333229, 0.0, 0.64431, 0.688348)
+
+[node name="Wire_R0_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.834461, 0.720251, 0.556532)
+scale = Vector3(1.0, 0.399647, 1.0)
+quaternion = Quaternion(-0.564207, 0.0, 0.394994, 0.725018)
+
+[node name="Wire_R0_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.969156, 0.755251, 0.196526)
+scale = Vector3(1.0, 0.39822, 1.0)
+quaternion = Quaternion(-0.658221, 0.0, 0.067804, 0.749766)
+
+[node name="Wire_R0_08" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.934331, 0.804749, -0.182101)
+scale = Vector3(1.0, 0.383697, 1.0)
+quaternion = Quaternion(-0.631672, 0.0, -0.191024, 0.751333)
+
+[node name="Wire_R0_09" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.779236, 0.839749, -0.521707)
+scale = Vector3(1.0, 0.373726, 1.0)
+quaternion = Quaternion(-0.580307, 0.0, -0.36853, 0.726244)
+
+[node name="Wire_R0_10" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.531907, 0.839749, -0.803861)
+scale = Vector3(1.0, 0.386478, 1.0)
+quaternion = Quaternion(-0.468725, 0.0, -0.553915, 0.688095)
+
+[node name="Wire_R0_11" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.192301, 0.804749, -0.979356)
+scale = Vector3(1.0, 0.400886, 1.0)
+quaternion = Quaternion(-0.191581, 0.0, -0.724591, 0.662016)
+
+[node name="Wire_R0_12" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.192301, 0.755251, -0.979356)
+scale = Vector3(1.0, 0.400886, 1.0)
+quaternion = Quaternion(0.191581, 0.0, -0.724591, 0.662016)
+
+[node name="Wire_R0_13" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.531907, 0.720251, -0.803861)
+scale = Vector3(1.0, 0.386478, 1.0)
+quaternion = Quaternion(0.468725, 0.0, -0.553915, 0.688095)
+
+[node name="Wire_R0_14" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.779236, 0.720251, -0.521707)
+scale = Vector3(1.0, 0.373726, 1.0)
+quaternion = Quaternion(0.580307, 0.0, -0.36853, 0.726244)
+
+[node name="Wire_R0_15" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.934331, 0.755251, -0.182101)
+scale = Vector3(1.0, 0.383697, 1.0)
+quaternion = Quaternion(0.631672, 0.0, -0.191024, 0.751333)
+
+[node name="Bulb_R1_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(0.732937, 1.398169, 0.309881)
+
+[node name="Bulb_R1_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.518145, 1.360069, 0.588395)
+
+[node name="Bulb_R1_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.200938, 1.299325, 0.717112)
+
+[node name="Bulb_R1_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(-0.1291, 1.261681, 0.72762)
+
+[node name="Bulb_R1_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(-0.453488, 1.275482, 0.629345)
+
+[node name="Bulb_R1_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(-0.701056, 1.330336, 0.380805)
+
+[node name="Bulb_R1_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(-0.769992, 1.384937, 0.037605)
+
+[node name="Bulb_R1_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(-0.678682, 1.398169, -0.286942)
+
+[node name="Bulb_R1_08" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(-0.494727, 1.360069, -0.561802)
+
+[node name="Bulb_R1_09" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(-0.212577, 1.299325, -0.758648)
+
+[node name="Bulb_R1_10" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.138644, 1.261681, -0.781411)
+
+[node name="Bulb_R1_11" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(0.442485, 1.275482, -0.614075)
+
+[node name="Bulb_R1_12" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(0.645689, 1.330336, -0.35073)
+
+[node name="Bulb_R1_13" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.760784, 1.384937, -0.037155)
+
+[node name="Wire_R1_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.625541, 1.379119, 0.449138)
+scale = Vector3(1.0, 0.353776, 1.0)
+quaternion = Quaternion(0.589316, 0.0, 0.454483, 0.667945)
+
+[node name="Wire_R1_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.359542, 1.329697, 0.652754)
+scale = Vector3(1.0, 0.347675, 1.0)
+quaternion = Quaternion(0.288168, 0.0, 0.710151, 0.642374)
+
+[node name="Wire_R1_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.035919, 1.280503, 0.722366)
+scale = Vector3(1.0, 0.332344, 1.0)
+quaternion = Quaternion(0.023741, 0.0, 0.745702, 0.665857)
+
+[node name="Wire_R1_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.291294, 1.268582, 0.678483)
+scale = Vector3(1.0, 0.339229, 1.0)
+quaternion = Quaternion(-0.200805, 0.0, 0.662824, 0.721347)
+
+[node name="Wire_R1_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.577272, 1.302909, 0.505075)
+scale = Vector3(1.0, 0.355065, 1.0)
+quaternion = Quaternion(-0.460659, 0.0, 0.458855, 0.759767)
+
+[node name="Wire_R1_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.735524, 1.357637, 0.209205)
+scale = Vector3(1.0, 0.354288, 1.0)
+quaternion = Quaternion(-0.637605, 0.0, 0.128072, 0.759643)
+
+[node name="Wire_R1_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.724337, 1.391553, -0.124669)
+scale = Vector3(1.0, 0.337407, 1.0)
+quaternion = Quaternion(-0.667199, 0.0, -0.187715, 0.720839)
+
+[node name="Wire_R1_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.586704, 1.379119, -0.424372)
+scale = Vector3(1.0, 0.332925, 1.0)
+quaternion = Quaternion(-0.620357, 0.0, -0.415184, 0.665416)
+
+[node name="Wire_R1_08" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.353652, 1.329697, -0.660225)
+scale = Vector3(1.0, 0.349352, 1.0)
+quaternion = Quaternion(-0.438354, 0.0, -0.628317, 0.6427)
+
+[node name="Wire_R1_09" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.036966, 1.280503, -0.77003)
+scale = Vector3(1.0, 0.353965, 1.0)
+quaternion = Quaternion(-0.048104, 0.0, -0.7422, 0.668449)
+
+[node name="Wire_R1_10" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.290565, 1.268582, -0.697743)
+scale = Vector3(1.0, 0.347147, 1.0)
+quaternion = Quaternion(0.334269, 0.0, -0.606948, 0.721026)
+
+[node name="Wire_R1_11" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.544087, 1.302909, -0.482402)
+scale = Vector3(1.0, 0.337122, 1.0)
+quaternion = Quaternion(0.512256, 0.0, -0.395269, 0.762467)
+
+[node name="Wire_R1_12" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.703236, 1.357637, -0.193942)
+scale = Vector3(1.0, 0.338463, 1.0)
+quaternion = Quaternion(0.607909, 0.0, -0.223128, 0.762011)
+
+[node name="Wire_R1_13" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.74686, 1.391553, 0.136363)
+scale = Vector3(1.0, 0.348402, 1.0)
+quaternion = Quaternion(0.691327, 0.0, 0.055474, 0.720409)
+
+[node name="Bulb_R2_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.395939, 1.859024, 0.407674)
+
+[node name="Bulb_R2_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.105892, 1.820032, 0.523464)
+
+[node name="Bulb_R2_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(-0.197117, 1.862845, 0.505808)
+
+[node name="Bulb_R2_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(-0.464962, 1.937407, 0.337586)
+
+[node name="Bulb_R2_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(-0.555868, 1.956543, 0.031606)
+
+[node name="Bulb_R2_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(-0.461506, 1.897879, -0.26082)
+
+[node name="Bulb_R2_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(-0.259085, 1.830003, -0.491404)
+
+[node name="Bulb_R2_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(0.049385, 1.832274, -0.57282)
+
+[node name="Bulb_R2_08" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.332334, 1.902036, -0.430691)
+
+[node name="Bulb_R2_09" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.502425, 1.957726, -0.179083)
+
+[node name="Bulb_R2_10" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(0.552564, 1.934232, 0.128681)
+
+[node name="Wire_R2_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.250915, 1.839528, 0.465569)
+scale = Vector3(1.0, 0.31473, 1.0)
+quaternion = Quaternion(0.277932, 0.0, 0.696203, 0.661857)
+
+[node name="Wire_R2_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.045612, 1.841438, 0.514636)
+scale = Vector3(1.0, 0.306527, 1.0)
+quaternion = Quaternion(-0.038151, 0.0, 0.654759, 0.754875)
+
+[node name="Wire_R2_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.33104, 1.900126, 0.421697)
+scale = Vector3(1.0, 0.324961, 1.0)
+quaternion = Quaternion(-0.330127, 0.0, 0.525634, 0.784044)
+
+[node name="Wire_R2_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.510415, 1.946975, 0.184596)
+scale = Vector3(1.0, 0.319772, 1.0)
+quaternion = Quaternion(-0.657231, 0.0, 0.195261, 0.727957)
+
+[node name="Wire_R2_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.508687, 1.927211, -0.114607)
+scale = Vector3(1.0, 0.312824, 1.0)
+quaternion = Quaternion(-0.733327, 0.0, -0.236635, 0.637366)
+
+[node name="Wire_R2_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.360296, 1.863941, -0.376112)
+scale = Vector3(1.0, 0.314245, 1.0)
+quaternion = Quaternion(-0.585984, 0.0, -0.514413, 0.626101)
+
+[node name="Wire_R2_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.10485, 1.831139, -0.532112)
+scale = Vector3(1.0, 0.319042, 1.0)
+quaternion = Quaternion(-0.179807, 0.0, -0.681256, 0.709619)
+
+[node name="Wire_R2_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.19086, 1.867155, -0.501756)
+scale = Vector3(1.0, 0.324233, 1.0)
+quaternion = Quaternion(0.281186, 0.0, -0.559781, 0.779474)
+
+[node name="Wire_R2_08" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.417379, 1.929881, -0.304887)
+scale = Vector3(1.0, 0.308771, 1.0)
+quaternion = Quaternion(0.530356, 0.0, -0.358528, 0.768231)
+
+[node name="Wire_R2_09" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.527494, 1.945979, -0.025201)
+scale = Vector3(1.0, 0.312705, 1.0)
+quaternion = Quaternion(0.723648, 0.0, -0.117893, 0.680026)
+
+[node name="Wire_R2_10" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.474251, 1.896628, 0.268177)
+scale = Vector3(1.0, 0.328672, 1.0)
+quaternion = Quaternion(0.683503, 0.0, 0.383715, 0.620956)
+
+[node name="Bulb_R3_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(0.117325, 2.375906, 0.301777)
+
+[node name="Bulb_R3_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(-0.131092, 2.474429, 0.29786)
+
+[node name="Bulb_R3_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(-0.318754, 2.484094, 0.123925)
+
+[node name="Bulb_R3_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(-0.29007, 2.385571, -0.127664)
+
+[node name="Bulb_R3_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0018")
+position = Vector3(-0.121686, 2.375906, -0.312996)
+
+[node name="Bulb_R3_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0013")
+position = Vector3(0.134612, 2.474429, -0.305856)
+
+[node name="Bulb_R3_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0015")
+position = Vector3(0.296019, 2.484094, -0.115086)
+
+[node name="Bulb_R3_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0016")
+position = Vector3(0.313646, 2.385571, 0.13804)
+
+[node name="Wire_R3_00" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.006884, 2.425167, 0.299819)
+scale = Vector3(1.0, 0.267269, 1.0)
+quaternion = Quaternion(-0.008858, 0.0, 0.561791, 0.827232)
+
+[node name="Wire_R3_01" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.224923, 2.479261, 0.210892)
+scale = Vector3(1.0, 0.256054, 1.0)
+quaternion = Quaternion(-0.471515, 0.0, 0.508725, 0.720328)
+
+[node name="Wire_R3_02" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.304412, 2.434833, -0.001869)
+scale = Vector3(1.0, 0.27171, 1.0)
+quaternion = Quaternion(-0.820096, 0.0, -0.093499, 0.564535)
+
+[node name="Wire_R3_03" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(-0.205878, 2.380739, -0.22033)
+scale = Vector3(1.0, 0.250588, 1.0)
+quaternion = Quaternion(-0.533354, 0.0, -0.48458, 0.693336)
+
+[node name="Wire_R3_04" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.006463, 2.425167, -0.309426)
+scale = Vector3(1.0, 0.274675, 1.0)
+quaternion = Quaternion(0.015768, 0.0, -0.566046, 0.824223)
+
+[node name="Wire_R3_05" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.215315, 2.479261, -0.210471)
+scale = Vector3(1.0, 0.250078, 1.0)
+quaternion = Quaternion(0.52928, 0.0, -0.447816, 0.720641)
+
+[node name="Wire_R3_06" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.304833, 2.434833, 0.011477)
+scale = Vector3(1.0, 0.272195, 1.0)
+quaternion = Quaternion(0.82322, 0.0, -0.057327, 0.564821)
+
+[node name="Wire_R3_07" type="MeshInstance3D" parent="Visual/PlacedBulbs"]
+mesh = SubResource("Sub0019")
+position = Vector3(0.215486, 2.380739, 0.219909)
+scale = Vector3(1.0, 0.255823, 1.0)
+quaternion = Quaternion(0.461376, 0.0, 0.553192, 0.693621)
+
+[node name="TreeGlow" type="OmniLight3D" parent="Visual/PlacedBulbs"]
+position = Vector3(0.0, 1.55, 0.0)
+light_color = Color(0.99, 0.72, 0.51, 1)
+light_energy = 1.3
+omni_range = 6.0

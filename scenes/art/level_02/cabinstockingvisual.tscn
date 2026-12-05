@@ -1,0 +1,46 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_red"]
+albedo_color = Color(0.7, 0.12, 0.16, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_cream"]
+albedo_color = Color(0.91, 0.83, 0.68, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="Shape0"]
+size = Vector3(0.24, 0.34, 0.15)
+
+[sub_resource type="BoxMesh" id="Shape1"]
+size = Vector3(0.38, 0.16, 0.16)
+
+[sub_resource type="BoxMesh" id="Shape2"]
+size = Vector3(0.3, 0.1, 0.17)
+
+[sub_resource type="SphereMesh" id="Shape3"]
+radius = 0.052
+height = 0.104
+radial_segments = 8
+rings = 4
+
+[node name="CabinStockingVisual" type="Node3D"]
+
+[node name="SockBody" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.1, 0)
+mesh = SubResource("Shape0")
+material_override = SubResource("Mat_red")
+
+[node name="SockFoot" type="MeshInstance3D" parent="."]
+position = Vector3(0.087, -0.28, 0)
+mesh = SubResource("Shape1")
+material_override = SubResource("Mat_red")
+
+[node name="SockCuff" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.09, 0)
+mesh = SubResource("Shape2")
+material_override = SubResource("Mat_cream")
+
+[node name="SockPom" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, -0.31, 0)
+mesh = SubResource("Shape3")
+material_override = SubResource("Mat_cream")
