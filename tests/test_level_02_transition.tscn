@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/levels/level_02_cabin.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/levels/level_02/level_02_cabin.tscn" id="1"]
 
 [node name="Level02TransitionTest" instance=ExtResource("1")]
 debug_start_with_lights = true

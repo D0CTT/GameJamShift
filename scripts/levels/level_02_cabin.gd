@@ -5,8 +5,8 @@ extends Node3D
 ## through the rear door.
 ## Descend: preserve the scene and destroy the Christmas targets with fists.
 
-const LEVEL_01 := "res://tests/test_level_01.tscn"
-const LEVEL_03 := "res://scenes/levels/level_03_chase.tscn"
+const LEVEL_01 := "res://scenes/levels/level_01/level_01_intro.tscn"
+const LEVEL_03 := "res://scenes/levels/level_03/level_03_chase.tscn"
 const ART := preload("res://scripts/levels/level_02_art.gd")
 const RETRO := preload("res://scenes/components/retro_effects.tscn")
 const BELL := preload("res://assets/audio/placement_bell.wav")
@@ -19,7 +19,7 @@ const DESTRUCTION_IDS: Array[StringName] = [
 	&"cabin_front_door", &"cabin_pine",
 ]
 
-@export var debug_start_with_lights: bool = true
+@export var debug_start_with_lights: bool = false  # Only test scenes auto-grant lights.
 @export var debug_allow_descent: bool = false
 @onready var player: CharacterBody3D = $Player
 @onready var items: Node3D = $WorldItems
@@ -354,7 +354,7 @@ func _prepare_descent() -> void:
 	if descent_ready:
 		return
 	descent_ready = true
-	GameState.skin_color = &"green"
+	GameState.skin_color = &"villain" if GameState.controlled_elf == &"villain" else &"green"
 	art.rain.emitting = false
 	art.window_shadow.hide()
 	art.bulbs.visible = not bool(GameState.destroyed_objects.get(&"cabin_pine", false))

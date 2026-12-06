@@ -1,0 +1,58 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/levels/level_04_summit.gd" id="1_script"]
+[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_01/snowfall.tscn" id="3_snow"]
+[ext_resource type="AudioStream" path="res://assets/audio/ambience/winter_wind.wav" id="5_wind"]
+
+[node name="Level04Summit" type="Node3D"]
+script = ExtResource("1_script")
+
+[node name="Terrain" type="Node3D" parent="."]
+
+[node name="Gifts" type="Node3D" parent="."]
+
+[node name="Player" parent="." instance=ExtResource("2_player")]
+position = Vector3(0, 0.06, 8.5)
+
+[node name="Snowfall" parent="." instance=ExtResource("3_snow")]
+target_path = NodePath("../Player")
+follow_height = 4.5
+
+[node name="Wind" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("5_wind")
+volume_db = -25.0
+
+[node name="Overlay" type="CanvasLayer" parent="."]
+layer = 8
+
+[node name="Hint" type="Label" parent="Overlay"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = -76.0
+offset_right = -24.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.94, 0.96, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+autowrap_mode = 2
+text = "Reach the sack at the summit"
+
+[node name="Fade" type="ColorRect" parent="Overlay"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0, 0, 0, 0)

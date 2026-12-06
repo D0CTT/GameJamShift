@@ -141,7 +141,7 @@ var ending_shade: ColorRect
 var ending_panel: CenterContainer
 var ending_subtitle: Label
 var menu_btn: Button
-const MENU_SCENE := "res://main_menu.tscn"
+const MENU_SCENE := "res://scenes/main_menu.tscn"
 var ending_menu_path: String = ""
 var attack_clock := 1.0
 var winding := false
@@ -1177,7 +1177,7 @@ func _build_hud() -> void:
 	menu_btn.text = "Main menu"
 	menu_btn.custom_minimum_size.y = 42
 	menu_btn.pressed.connect(_return_to_menu)
-	for path in [MENU_SCENE, "res://scenes/ui/main_menu.tscn"]:
+	for path in [MENU_SCENE, "res://main_menu.tscn"]:
 		if ResourceLoader.exists(path):
 			ending_menu_path = path
 			break

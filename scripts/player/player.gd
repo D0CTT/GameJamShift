@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 signal held_item_changed(item: Node3D)
+signal died_from_fall(drop_height: float)
 
 const FIST_ATTACK = preload("res://scripts/player/fist_attack.gd")
 var fist_attack: Node3D
@@ -10,6 +11,8 @@ const CARRY_HANDS = preload("res://scripts/player/carry_hands.gd")
 @export var sprint_speed: float = 5.0
 @export var jump_velocity: float = 3.5
 @export var mouse_sensitivity: float = 0.0025
+# Six metres or more is lethal to the ORIGINAL elf. The villain takes no fall damage.
+@export var lethal_fall_height: float = 6.0
 
 @onready var head: Node3D = $Head
 @onready var interaction_ray: RayCast3D = $Head/Camera3D/InteractionRay
@@ -27,6 +30,11 @@ var drop_requested: bool = false
 var exploration_snowballs: Node3D
 # Optional level-specific gift placement; normal Q behaviour remains unchanged.
 var placement_delegate: Node
+var _fall_tracking: bool = false
+var _fall_peak_y: float = 0.0
+var _dead_from_fall: bool = false
+var _safe_ground_position: Vector3 = Vector3.ZERO
+var _has_safe_ground: bool = false
 
 
 func _ready() -> void:
@@ -76,6 +84,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _dead_from_fall:
+		return
+	if not _fall_can_kill_hero():
+		reset_fall_tracking()
 	var can_move: bool = controls_enabled and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if not is_on_floor():
 		velocity.y -= gravity * delta
@@ -93,10 +105,95 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * current_speed
 	velocity.z = direction.z * current_speed
 	move_and_slide()
+	_check_fall_after_motion()
+	if _dead_from_fall:
+		return
 	if drop_requested:
 		drop_requested = false
 		if can_move:
 			drop_held_item()
+
+
+## Called after cinematic teleports, scene travel, and when gameplay is disabled.
+func reset_fall_tracking() -> void:
+	_fall_tracking = false
+	_fall_peak_y = global_position.y
+
+func _fall_can_kill_hero() -> bool:
+	return (
+		controls_enabled
+		and GameState.phase == GameState.Phase.ASCENT
+		and GameState.controlled_elf != &"villain"
+		and not LevelManager.travel_busy
+	)
+
+func _check_fall_after_motion() -> void:
+	if is_on_floor():
+		_safe_ground_position = global_position
+		_has_safe_ground = true
+	if not _fall_can_kill_hero():
+		# Falling off the whole world should not strand the invulnerable villain.
+		if GameState.controlled_elf == &"villain" and global_position.y < -18.0 and _has_safe_ground:
+			global_position = _safe_ground_position + Vector3.UP * 0.12
+			velocity = Vector3.ZERO
+		return
+	if not is_on_floor():
+		if not _fall_tracking:
+			_fall_tracking = true
+			_fall_peak_y = global_position.y
+		else:
+			_fall_peak_y = maxf(_fall_peak_y, global_position.y)
+		# No ground under a cliff: trigger death even without a landing collision.
+		if global_position.y < -8.0 and _fall_peak_y - global_position.y >= lethal_fall_height:
+			_die_from_fall(_fall_peak_y - global_position.y)
+	elif _fall_tracking:
+		var drop_height: float = maxf(0.0, _fall_peak_y - global_position.y)
+		reset_fall_tracking()
+		if drop_height >= lethal_fall_height:
+			_die_from_fall(drop_height)
+
+func _die_from_fall(drop_height: float) -> void:
+	if _dead_from_fall or not _fall_can_kill_hero():
+		return
+	_dead_from_fall = true
+	controls_enabled = false
+	velocity = Vector3.ZERO
+	died_from_fall.emit(drop_height)
+	var overlay := CanvasLayer.new()
+	overlay.name = "FatalFallOverlay"
+	overlay.layer = 120
+	add_child(overlay)
+	var darkness := ColorRect.new()
+	overlay.add_child(darkness)
+	darkness.set_anchors_preset(Control.PRESET_FULL_RECT)
+	darkness.color = Color(0.035, 0.018, 0.026, 0.0)
+	darkness.mouse_filter = Control.MOUSE_FILTER_STOP
+	var center := CenterContainer.new()
+	overlay.add_child(center)
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 14)
+	center.add_child(stack)
+	var title := Label.new()
+	title.text = "CAÍDA MORTAL"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color(0.95, 0.24, 0.28))
+	stack.add_child(title)
+	var description := Label.new()
+	description.text = "El duende no sobrevivió. Reiniciando el nivel..."
+	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	description.add_theme_font_size_override("font_size", 20)
+	description.add_theme_color_override("font_color", Color(0.95, 0.95, 0.96))
+	stack.add_child(description)
+	var fade_in := create_tween()
+	fade_in.tween_property(darkness, "color:a", 0.92, 0.28)
+	await fade_in.finished
+	await get_tree().create_timer(1.35, false).timeout
+	# Parked adjacent levels must not retain an orphan Player after a fatal fall.
+	if LevelManager.has_method("clear_travel_cache"):
+		LevelManager.clear_travel_cache()
+	get_tree().reload_current_scene()
 
 
 func try_interact() -> void:
@@ -148,6 +245,7 @@ func try_place(required_id: StringName, point: Node3D) -> bool:
 func set_controls_enabled(value: bool) -> void:
 	controls_enabled = value
 	if not value:
+		reset_fall_tracking()
 		velocity.x = 0.0
 		velocity.z = 0.0
 

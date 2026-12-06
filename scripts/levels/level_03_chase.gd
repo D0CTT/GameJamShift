@@ -15,8 +15,8 @@ const STEPS: Array[AudioStream] = [
 	preload("res://assets/audio/ambience/snow_step_01.wav"),
 	preload("res://assets/audio/ambience/snow_step_03.wav"),
 ]
-const CABIN := "res://scenes/levels/level_02_cabin.tscn"
-const SUMMIT := "res://scenes/levels/level_04_summit.tscn"
+const CABIN := "res://scenes/levels/level_02/level_02_cabin.tscn"
+const SUMMIT := "res://scenes/levels/level_04/level_04_summit.tscn"
 const START := Vector3(0, 0.06, 1.0)
 const HIGH_START := Vector3(-0.88, 3.98, -56.45)
 const SLEIGH_STOP_Z := -50.2
@@ -44,7 +44,7 @@ var retry_available := false
 
 func _ready() -> void:
 	GameState.current_level = 3
-	GameState.skin_color = &"green"
+	GameState.skin_color = &"villain" if GameState.controlled_elf == &"villain" else &"green"
 	add_child(RETRO.instantiate())
 	sleigh.pushed.connect(_push_sleigh)
 	for snowman in track.snowmen:
@@ -68,6 +68,9 @@ func prepare_travel_arrival() -> void:
 		track.set_descent(true)
 		_place_player(HIGH_START, PI)
 		_show_crash_aftermath()
+		# The fallen pursuer is now the playable villain: no duplicate body.
+		if GameState.controlled_elf == &"villain":
+			pursuer.hide()
 		objective.text = "MAKE SHIT CHRISTMAS"
 		objective.add_theme_color_override("font_color", Color(1.0, 0.23, 0.26))
 		_update_descent_hint()

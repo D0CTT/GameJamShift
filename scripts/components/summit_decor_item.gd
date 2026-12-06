@@ -114,7 +114,7 @@ func set_installed() -> void:
 	installed = true
 	available = false
 	if kind == &"ornament":
-		# Giant solid bauble: the player can jump onto it as a staircase step.
+		# Giant solid bauble: its curved surface supports the player.
 		collision_layer = 1
 		collision_mask = 1
 		model.scale = Vector3.ONE * 2.45
@@ -122,21 +122,8 @@ func set_installed() -> void:
 		var sphere := SphereShape3D.new()
 		sphere.radius = 0.75
 		collider.shape = sphere
-		var step := CollisionShape3D.new()
-		var cap := BoxShape3D.new()
-		cap.size = Vector3(1.38, 0.13, 1.38)
-		step.shape = cap
-		step.position.y = 0.70
-		add_child(step)
-		var frost := MeshInstance3D.new()
-		var frost_mesh := BoxMesh.new()
-		frost_mesh.size = Vector3(1.38, 0.05, 1.38)
-		frost.mesh = frost_mesh
-		frost.position.y = 0.76
-		var frost_mat := StandardMaterial3D.new()
-		frost_mat.albedo_color = Color(0.94, 0.97, 1.0)
-		frost.material_override = frost_mat
-		add_child(frost)
+		# Use only the SphereShape3D: land on the curved top of the bauble.
+		# No invisible flat box collider or white snow plate.
 		model.show()
 	else:
 		collision_layer = 0

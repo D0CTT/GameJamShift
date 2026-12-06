@@ -2,6 +2,10 @@ extends StaticBody3D
 ## Sack at the summit; reveal on ascent, throw off the cliff on descent.
 signal destroyed(object_id: StringName)
 const XRAY_SHADER = preload("res://shaders/destruction_xray.gdshader")
+const HAND = preload("res://scenes/art/player/elf_hand.tscn")
+const THROW_SOUND = preload("res://assets/audio/snowball_throw.wav")
+const IMPACT_SOUND = preload("res://assets/audio/boss/heavy_impact.wav")
+const SNOW_PUFF = preload("res://scripts/components/snow_puff.gd")
 var controller: Node
 var reveal_started: bool = false
 var thrown: bool = false
@@ -37,7 +41,7 @@ func _ready() -> void:
 	tie.top_radius = 0.22
 	tie.height = 0.075
 	tie.radial_segments = 8
-	_model("GoldTie", tie, Vector3(0, 1.04, 0), Color(0.98, 0.78, 0.34))
+	_model("ClothTie", tie, Vector3(0, 1.04, 0), Color(0.35, 0.20, 0.14))
 	var ornament := SphereMesh.new()
 	ornament.radius = 0.14
 	ornament.height = 0.28
@@ -48,8 +52,8 @@ func _ready() -> void:
 	metallic.metallic = 1.0
 	metallic.roughness = 0.09
 	var glow := OmniLight3D.new()
-	glow.light_color = Color(1.0, 0.74, 0.37)
-	glow.light_energy = 0.8
+	glow.light_color = Color(0.68, 0.75, 0.92)
+	glow.light_energy = 0.25
 	glow.omni_range = 2.6
 	glow.position = Vector3(0, 1.4, 0)
 	add_child(glow)
@@ -87,27 +91,122 @@ func _process(_delta: float) -> void:
 	if is_instance_valid(marker):
 		marker.visible = GameState.phase == GameState.Phase.DESCENT and not thrown
 
-func interact_with_player(_player: Node) -> void:
+func interact_with_player(actor: Node) -> void:
 	if thrown or not is_instance_valid(controller):
 		return
 	if GameState.phase == GameState.Phase.ASCENT and not reveal_started:
 		reveal_started = true
 		controller.call_deferred("begin_revelation")
-	elif GameState.phase == GameState.Phase.DESCENT:
-		_throw_into_void()
+	elif GameState.phase == GameState.Phase.DESCENT and actor is CharacterBody3D:
+		_throw_into_void(actor as CharacterBody3D)
 
-func _throw_into_void() -> void:
+func _throw_into_void(thrower: CharacterBody3D) -> void:
 	if thrown:
 		return
 	thrown = true
 	collision_layer = 0
 	collision_mask = 0
-	var start: Vector3 = global_position
-	var final_position := start + Vector3(-5.0, -11.0, 13.0)
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(self, "global_position", final_position, 1.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	tween.tween_property(bag_model, "rotation:z", 8.0, 1.35)
-	await tween.finished
+	for child in get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).set_deferred("disabled", true)
+	if is_instance_valid(marker):
+		marker.hide()
+
+	var camera := thrower.get_node_or_null("Head/Camera3D") as Camera3D
+	if camera == null:
+		_finish_throw()
+		return
+	# Detach the sack from the tree before animating: it must keep flying even
+	# when the tree itself falls or its upper Visual rotates.
+	reparent(controller as Node3D, true)
+	if thrower.has_method("set_controls_enabled"):
+		thrower.call("set_controls_enabled", false)
+
+	var hands: Array[Node3D] = []
+	for side_index in range(2):
+		var hand := HAND.instantiate() as Node3D
+		hand.name = "ThrowSackLeftHand" if side_index == 0 else "ThrowSackRightHand"
+		camera.add_child(hand)
+		hand.call("configure", side_index == 1, GameState.skin_color, 0.65)
+		hand.position = Vector3(-0.27 if side_index == 0 else 0.27, -0.48, -0.45)
+		hands.append(hand)
+
+	# Part 1: grip the heavy sack and lift it into both hands.
+	var grip_target: Vector3 = camera.global_transform * Vector3(0.0, -0.20, -0.91)
+	var grab := create_tween().set_parallel(true)
+	grab.tween_property(self, "global_position", grip_target, 0.44).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	grab.tween_property(bag_model, "rotation:z", -0.26, 0.44).set_trans(Tween.TRANS_SINE)
+	grab.tween_property(bag_model, "scale", Vector3(1.05, 0.89, 1.05), 0.40).set_trans(Tween.TRANS_SINE)
+	for i in range(hands.size()):
+		grab.tween_property(hands[i], "position", Vector3(-0.32 if i == 0 else 0.32, -0.17, -0.82), 0.40)
+	await grab.finished
+
+	# Part 2: visible wind-up, with the bag drawn close to the right shoulder.
+	var windup_target: Vector3 = camera.global_transform * Vector3(0.46, -0.33, -0.51)
+	var windup := create_tween().set_parallel(true)
+	windup.tween_property(self, "global_position", windup_target, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	windup.tween_property(bag_model, "rotation:z", 0.45, 0.32)
+	windup.tween_property(bag_model, "rotation:y", -0.40, 0.32)
+	for i in range(hands.size()):
+		windup.tween_property(hands[i], "position", Vector3(0.16 if i == 0 else 0.62, -0.33, -0.48), 0.32)
+	await windup.finished
+
+	# Part 3: release toward the OUTSIDE of the tree, not through its foliage.
+	var tree_node: Node3D = controller.get("tree") as Node3D
+	var away: Vector3 = thrower.global_position - tree_node.global_position if is_instance_valid(tree_node) else Vector3.ZERO
+	away.y = 0.0
+	var forward: Vector3 = -camera.global_transform.basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.01:
+		forward = Vector3.FORWARD
+	forward = forward.normalized()
+	if away.length_squared() < 0.10:
+		away = camera.global_transform.basis.x
+		away.y = 0.0
+	var direction: Vector3 = (away.normalized() * 1.35 + forward * 0.75).normalized()
+	var start: Vector3 = camera.global_transform * Vector3(0.25, -0.07, -1.18)
+	global_position = start
+	_play_sound(THROW_SOUND, start, -6.0)
+	SNOW_PUFF.spawn(controller as Node3D, start, 14)
+	# The release motion and the flight begin at the SAME instant.
+	var flight := create_tween()
+	flight.tween_method(Callable(self, "_flight_frame").bind(start, direction), 0.0, 2.4, 2.4).set_trans(Tween.TRANS_LINEAR)
+	var release := create_tween().set_parallel(true)
+	for i in range(hands.size()):
+		release.tween_property(hands[i], "position", Vector3(-0.24 if i == 0 else 0.24, -0.50, -0.48), 0.29).set_trans(Tween.TRANS_QUAD)
+	await release.finished
+	for hand in hands:
+		if is_instance_valid(hand):
+			hand.queue_free()
+	if is_instance_valid(thrower) and thrower.has_method("set_controls_enabled"):
+		thrower.call("set_controls_enabled", true)
+
+	# A real parabola with momentum and tumbling, rather than a straight tween.
+	# The camera and player can move freely once the bag has left their hands.
+	await flight.finished
+	_play_sound(IMPACT_SOUND, global_position, -11.0)
+	_finish_throw()
+
+func _flight_frame(elapsed: float, start: Vector3, direction: Vector3) -> void:
+	var distance: float = 12.0 * elapsed
+	var vertical: float = 4.8 * elapsed - 5.2 * elapsed * elapsed
+	global_position = start + direction * distance + Vector3.UP * vertical
+	bag_model.rotation = Vector3(elapsed * 7.2, elapsed * 3.5, elapsed * 5.5)
+	bag_model.scale = Vector3.ONE.lerp(Vector3(0.82, 1.16, 0.82), minf(elapsed / 2.4, 1.0))
+
+func _play_sound(stream: AudioStream, at: Vector3, volume_db: float) -> void:
+	var sound := AudioStreamPlayer3D.new()
+	sound.stream = stream
+	sound.unit_size = 4.0
+	sound.volume_db = volume_db
+	if AudioServer.get_bus_index("SFX") != -1:
+		sound.bus = &"SFX"
+	controller.add_child(sound)
+	sound.global_position = at
+	sound.finished.connect(sound.queue_free)
+	sound.play()
+
+func _finish_throw() -> void:
 	GameState.destroyed_objects[&"summit_sack"] = true
 	destroyed.emit(&"summit_sack")
 	hide()

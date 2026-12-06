@@ -2,7 +2,7 @@ extends Control
 
 const SETTINGS_PATH := "user://makeshift_menu.cfg"
 const SAVE_PATH := "user://makeshift_save.cfg"
-const START_SCENE := "res://tests/test_level_01.tscn"
+const START_SCENE := "res://scenes/levels/level_01/level_01_intro.tscn"
 const MENU_TRACK = preload("res://assets/audio/music/Noche_de_nieve.mp3")
 const OFFSCREEN_EXPLOSION = preload("res://assets/audio/ambience/sleigh_offscreen_explosion.wav")
 var menu_music: AudioStreamPlayer
@@ -242,6 +242,9 @@ func _on_play_pressed() -> void:
 	if not ResourceLoader.exists(START_SCENE):
 		status_label.text = COPY[locale]["missing_scene"] % START_SCENE
 		return
+	# A new game must not inherit the previous villain phase or parked levels.
+	LevelManager.clear_travel_cache()
+	GameState.reset_run()
 	launching = true
 	for button in [play_button, continue_button, settings_button, exit_button]:
 		button.disabled = true

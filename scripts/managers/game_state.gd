@@ -9,6 +9,7 @@ var level_03_completed: bool = false
 var carried_item_id: StringName = &""
 var carried_item_pending: bool = false
 var skin_color: StringName = &"red"
+var controlled_elf: StringName = &"hero"  # Changed only after the level 4 murder.
 var destroyed_objects: Dictionary = {}
 var cabin_flags: Dictionary = {} # Level 02 ascension state; retained on the way back.
 
@@ -31,6 +32,7 @@ func begin_descent() -> void:
 
 func reset_run() -> void:
 	phase = Phase.ASCENT
+	controlled_elf = &"hero"
 	current_level = 1
 	level_01_completed = false
 	level_03_completed = false

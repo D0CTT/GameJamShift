@@ -1,11 +1,5 @@
-[gd_scene format=3 uid="uid://da4uuaup2te2g"]
+[gd_scene load_steps=2 format=3 uid="uid://da4uuaup2te2g"]
 
-[ext_resource type="PackedScene" path="res://scenes/levels/level_04_summit.tscn" id="1_summit"]
+[ext_resource type="PackedScene" path="res://scenes/levels/level_04/level_04_summit.tscn" id="1_summit"]
 
-[node name="TestLevel04" unique_id=609497740 instance=ExtResource("1_summit")]
-
-[node name="Player" parent="." index="2"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 8.5)
-
-[node name="Reveal" parent="Overlay" index="1"]
-layout_mode = 3
+[node name="TestLevel04" instance=ExtResource("1_summit")]
