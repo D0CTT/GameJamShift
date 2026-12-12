@@ -1,5 +1,26 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bddgbiqojheue"]
 
 [ext_resource type="PackedScene" path="res://scenes/levels/level_03/level_03_chase.tscn" id="1_level"]
 
-[node name="Level03Chase" instance=ExtResource("1_level")]
+[node name="Level03Chase" unique_id=1226731107 instance=ExtResource("1_level")]
+
+[node name="Moon" parent="." index="1"]
+transform = Transform3D(0.7880108, 0.41195798, -0.45752564, 0, 0.7431448, 0.6691306, 0.6156615, -0.5272821, 0.5856061, 0, 0, 0)
+
+[node name="Sleigh" parent="." index="5"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.35, 3.99, -55.2)
+
+[node name="CollisionShape3D" parent="Sleigh" index="1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.43, 0)
+
+[node name="Player" parent="." index="6"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 1)
+
+[node name="Hint" parent="Overlay" index="0"]
+anchors_preset = 12
+
+[node name="Result" parent="Overlay" index="1"]
+anchors_preset = 15
+
+[node name="Message" parent="Overlay/Result" index="0"]
+layout_mode = 0

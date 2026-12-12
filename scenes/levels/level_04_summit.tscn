@@ -1,5 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ct40mek5nl6o1"]
 
 [ext_resource type="PackedScene" path="res://scenes/levels/level_04/level_04_summit.tscn" id="1_level"]
 
-[node name="Level04Summit" instance=ExtResource("1_level")]
+[node name="Level04Summit" unique_id=987266981 instance=ExtResource("1_level")]
+
+[node name="Player" parent="." index="2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 8.5)

@@ -1,40 +1,27 @@
 extends Node3D
-## Level 04: gifts become present-steps under the tree; ornament baubles form the climb; tangled lights unroll from halfway to the sack.
+## Level 04: fully decorated giant Christmas tree, with a solid illuminated spiral from the snow to its tip.
 ## Can be tested independently with F6 or reached from the Level 3 slope.
 
 const GIFT = preload("res://scripts/components/summit_gift.gd")
-const DECOR = preload("res://scripts/components/summit_decor_item.gd")
-const SOCKET = preload("res://scripts/components/summit_decor_socket.gd")
 const PUNCH_TREE = preload("res://scripts/components/summit_punch_tree.gd")
 const SACK = preload("res://scripts/levels/summit_sack.gd")
-const DESTRUCTIBLE = preload("res://scripts/components/destructible.gd")
 const SNOW_PINE = preload("res://scenes/art/level_01/snow_pine.tscn")
 const RETRO_FX = preload("res://scenes/components/retro_effects.tscn")
-const PLACE_AUDIO = preload("res://assets/audio/placement_bell.wav")
 const TRUNK_WEAR_SHADER = preload("res://shaders/summit_tree_wear.gdshader")
 const LEVEL_03 := "res://scenes/levels/level_03/level_03_chase.tscn"
 const TAKEOVER = preload("res://scripts/levels/summit_elf_takeover.gd")
+const ENTRY_TORCH = preload("res://scripts/components/level03_torch.gd")
+const CALM_CHRISTMAS_TRACK = preload("res://assets/audio/music/level04_navidad_en_paz.ogg")
+const AUDIO_SETTINGS_PATH := "user://makeshift_menu.cfg"
 
 # Long, walkable snowy hillside, not a vertical cliff.
 const SLOPE_START_Z: float = 2.50
 const SLOPE_END_Z: float = -18.0
 const SUMMIT_HEIGHT: float = 2.15
-const GRID: float = 0.35
-const BUILD_MIN_Z: float = -28.5
-const BUILD_MAX_Z: float = 0.80
 const CHRISTMAS_TREE_X: float = 0.0
 const CHRISTMAS_TREE_Z: float = -12.0
 const CHRISTMAS_TREE_SCALE: float = 6.65  # ~20 metres high, using our existing pine mesh.
 const TREE_HEIGHT: float = 20.25
-const GIFTS_NEEDED: int = 3
-const ORNAMENTS_NEEDED: int = 2
-const LIGHTS_NEEDED: int = 1
-const BUILD_RADIUS: float = 6.0
-const STAGE_RADIUS: float = 5.20
-const STAGE_ANGLE_STEP: float = 0.31
-const STAGE_FIRST_ANGLE: float = PI * 0.5
-const GIFT_STAIR_OFFSET := Vector2(0.55, -0.11)
-const GIFT_STACK_BASE_OFFSET := Vector2(-1.10, 5.68)
 
 @onready var player: CharacterBody3D = $Player
 @onready var camera: Camera3D = $Player/Head/Camera3D
@@ -47,62 +34,48 @@ const GIFT_STACK_BASE_OFFSET := Vector2(-1.10, 5.68)
 @onready var wind: AudioStreamPlayer = $Wind
 
 var gifts: Array[Node3D] = []
-var ornaments: Array[Node3D] = []
-var sockets: Array[StaticBody3D] = []
 var climb_segments: Array[StaticBody3D] = []
 var climb_root: Node3D
 var route_surface_collision: StaticBody3D
+var light_path_centers: Array[Vector3] = []
 var tree_decorations: Node3D
 var tree_collapse_started: bool = false
 var tree_trunk_mesh: MeshInstance3D
 var tree_trunk_wear_material: ShaderMaterial
 var bark_chip_pool: Array[MeshInstance3D] = []
 var tree_damage_facing_angle: float = 0.0
-var climb_unlocked: bool = false
-var lights_unrolling: bool = false
-var gift_steps_placed: int = 0
-var gift_stack: Array[Node3D] = []
-var step_sockets: Array[StaticBody3D] = []
-var knot_socket: StaticBody3D
-var ornaments_placed: int = 0
-var lights_placed: int = 0
-var progress_label: Label
 var sack: StaticBody3D
 var tree: StaticBody3D
-var preview: MeshInstance3D
-var preview_ok: bool = false
-var preview_location: Vector3 = Vector3.ZERO
 var cinematic: bool = false
 var reveal_done: bool = false
 var clear_complete: bool = false
 var leaving_for_slope: bool = false
-var preview_valid_material: StandardMaterial3D
-var preview_invalid_material: StandardMaterial3D
+var arrival_gate: StaticBody3D
+var arrival_gate_closed_y: float = 1.25
+var gate_arrival_animated: bool = false
+var summit_music: AudioStreamPlayer
+var summit_music_fade: Tween
 
 func _ready() -> void:
 	GameState.current_level = 4
-	# The rain in Level 02 already washed the red paint from the elf's hands.
 	GameState.skin_color = &"villain" if GameState.controlled_elf == &"villain" else &"green"
-	player.set("placement_delegate", self)
-	# Taller jumps only in the giant-tree platforming level.
+	# No placing gifts or decorations: the Christmas tree is already finished.
+	# Keep the normal pickup/drop system from the rest of the game intact.
+	player.set("placement_delegate", null)
 	player.jump_velocity = 5.15
-	# Keep contact when stepping between adjacent curved sections of lights.
-	player.floor_snap_length = 0.26
+	player.floor_snap_length = 0.30
 	var interaction_ray := player.get_node_or_null("Head/Camera3D/InteractionRay") as RayCast3D
 	if interaction_ray != null:
 		interaction_ray.target_position = Vector3(0, 0, -3.2)
 	_create_environment()
 	_build_landscape()
+	_build_passage_from_level03()
 	_build_tree()
 	_build_sack()
 	_spawn_gifts()
-	_spawn_decorations()
-	_build_sockets()
-	_build_light_strands()
 	_build_climb_route()
+	_spawn_decorations()
 	_bind_tree_decorations()
-	_build_preview()
-	_build_progress_ui()
 	_connect_targets()
 	if get_tree().get_first_node_in_group("makeshift_retro_fx") == null:
 		add_child(RETRO_FX.instantiate())
@@ -112,12 +85,9 @@ func _ready() -> void:
 		_set_descent_ui()
 	else:
 		objective.text = "MAKE/SHIFT CHRISTMAS"
-		_set_hint("STACK three presents on the snow, one on the next. Jump across the ornaments OUTSIDE the tree to the tangled lights halfway up!")
+		_set_hint("The tree is already decorated. Follow the glowing spiral from the snow to Santa's sack at the very top!")
 	_start_wind()
-
-func _exit_tree() -> void:
-	if is_instance_valid(player) and player.get("placement_delegate") == self:
-		player.set("placement_delegate", null)
+	_start_summit_music()
 
 func get_travel_player() -> Node3D:
 	return player
@@ -131,6 +101,13 @@ func prepare_travel_arrival() -> void:
 	player.rotation.y = 0.0
 	head.rotation.x = 0.0
 	player.velocity = Vector3.ZERO
+	# The gate is behind the player's start, matching the exit from level 3.
+	if GameState.phase == GameState.Phase.ASCENT and is_instance_valid(arrival_gate):
+		arrival_gate.position.y = arrival_gate_closed_y
+		gate_arrival_animated = true
+		_start_summit_music()
+	else:
+		_stop_summit_music(true)
 
 func travel_failed() -> void:
 	leaving_for_slope = false
@@ -272,6 +249,82 @@ func _build_landscape() -> void:
 		pine.position = Vector3(x, _snow_height(z) - 0.06, z)
 		pine.scale = Vector3.ONE * (1.55 + float(i % 3) * 0.23)
 		terrain.add_child(pine)
+
+# Same wooden portcullis and torches as the end of Level 3.
+# The player emerges on the snowy mountain side: the arch is BEHIND the spawn,
+# while the continuous hillside and giant tree are ahead.
+func _passage_piece(parent: Node3D, label: String, center: Vector3, size: Vector3, color: Color) -> void:
+	var piece := MeshInstance3D.new()
+	piece.name = label
+	var shape := BoxMesh.new()
+	shape.size = size
+	piece.mesh = shape
+	piece.material_override = _material(color)
+	piece.position = center
+	parent.add_child(piece)
+
+func _build_passage_from_level03() -> void:
+	if GameState.phase != GameState.Phase.ASCENT:
+		return
+	var origin := Node3D.new()
+	origin.name = "Level03GateArrival"
+	origin.position = Vector3(0, 0, 11.6)
+	# This arch is 3.1m behind the arrival point, just as in level 3.
+	# Both levels keep the path centered and pointing toward negative Z.
+	terrain.add_child(origin)
+	var dark_wood := Color(0.23, 0.14, 0.11)
+	var pine := Color(0.38, 0.22, 0.15)
+	var iron := Color(0.10, 0.11, 0.12)
+	var frost := Color(0.86, 0.94, 1.0)
+	for side in [-1, 1]:
+		var x := float(side) * 2.69
+		_box("ExitGatePost", Vector3(x, 1.63, 0), Vector3(0.46, 3.24, 0.7), dark_wood, true, origin)
+		_passage_piece(origin, "LiftGuide", Vector3(float(side) * 2.44, 2.93, -0.31), Vector3(0.12, 5.85, 0.19), iron)
+		var torch := ENTRY_TORCH.new()
+		torch.name = "GateTorch"
+		torch.position = Vector3(x, 3.18, -0.40)
+		origin.add_child(torch)
+	_passage_piece(origin, "GateLintel", Vector3(0, 3.20, 0), Vector3(5.8, 0.30, 0.75), dark_wood)
+	_passage_piece(origin, "FrostedLintel", Vector3(0, 3.23, -0.42), Vector3(2.4, 0.10, 0.17), frost)
+	# Reinforced vertical slab, closed because it has just slammed down behind us.
+	arrival_gate = StaticBody3D.new()
+	arrival_gate.name = "Level03ClosedPortcullis"
+	arrival_gate.position = Vector3(0, arrival_gate_closed_y, 0)
+	origin.add_child(arrival_gate)
+	var collision := CollisionShape3D.new()
+	var box_shape := BoxShape3D.new()
+	box_shape.size = Vector3(5.25, 2.52, 0.45)
+	collision.shape = box_shape
+	arrival_gate.add_child(collision)
+	for i in range(8):
+		var tint := pine if i % 2 == 0 else dark_wood
+		_passage_piece(arrival_gate, "FrozenPlank%02d" % i, Vector3(-2.29 + float(i) * 0.655, 0, 0), Vector3(0.64, 2.48, 0.30), tint)
+	for y in [-0.73, 0.69]:
+		_passage_piece(arrival_gate, "Crossbar", Vector3(0, y, -0.18), Vector3(5.15, 0.19, 0.41), dark_wood)
+	for y in [-0.78, 0.78]:
+		_passage_piece(arrival_gate, "IronBand", Vector3(0, y, -0.24), Vector3(5.15, 0.12, 0.48), iron)
+	_passage_piece(arrival_gate, "SnowCap", Vector3(0, 1.32, 0), Vector3(5.24, 0.17, 0.50), frost)
+	# A short snowy approach behind the arch matches the trail you just left.
+	# The main snow field starts near z=2.5 and reaches behind the gate.
+	for side in [-1, 1]:
+		var side_x := float(side) * 2.92
+		_box("PassageRockWall", Vector3(side_x, 1.05, 12.35), Vector3(0.55, 2.1, 5.3), Color(0.29, 0.34, 0.42), true)
+	# Continue the same passage into Level 4; keep the central route walkable.
+	for side in [-1, 1]:
+		var sign: float = float(side)
+		for z in [8.0, 5.4, 2.0]:
+			_snow_patch("PassageSnowDrift", Vector3(sign * 3.5, 0.05, z), Vector3(1.7, 0.65, 1.85), Color(0.76, 0.84, 0.94))
+		var passage_pine := SNOW_PINE.instantiate() as Node3D
+		passage_pine.name = "PassagePine"
+		passage_pine.position = Vector3(sign * 6.3, _snow_height(4.0) - 0.2, 4.0)
+		passage_pine.scale = Vector3.ONE * 1.3
+		terrain.add_child(passage_pine)
+		_box("PassageRidge", Vector3(sign * 6.0, 0.8, 6.8), Vector3(2.1, 1.8, 7.6), Color(0.28, 0.35, 0.44), true)
+	# Rocky, snowy entrance keeps the arch from appearing as a freestanding prop.
+	for side in [-1, 1]:
+		var flank_x := float(side) * 5.2
+		_box("PassageRockFace", Vector3(flank_x, 1.15, 12.9), Vector3(5.3, 3.2, 8.1), Color(0.24, 0.30, 0.39), true)
+		_snow_patch("PassageSnowCap", Vector3(flank_x, 2.75, 12.0), Vector3(2.9, 0.36, 3.7), Color(0.84, 0.91, 0.98))
 
 func _tree_position() -> Vector3:
 	return Vector3(CHRISTMAS_TREE_X, _snow_height(CHRISTMAS_TREE_Z) - 0.04, CHRISTMAS_TREE_Z)
@@ -455,7 +508,8 @@ func _build_sack() -> void:
 	sack = bag
 
 func _spawn_gifts() -> void:
-	# Gifts begin scattered AROUND the tree. Place any 4 UNDER its branches.
+	# The presents are ALREADY arranged naturally beneath the lower boughs.
+	# They are festive decorations, not required pickups or puzzle platforms.
 	var specs: Array = [
 		[1.20, 1.00, Color(0.85, 0.21, 0.23)],
 		[1.18, 0.97, Color(0.27, 0.46, 0.72)],
@@ -464,242 +518,214 @@ func _spawn_gifts() -> void:
 		[1.11, 0.90, Color(0.63, 0.30, 0.76)],
 		[0.98, 0.80, Color(0.30, 0.58, 0.67)]
 	]
-	var positions: Array[Vector2] = [
-		Vector2(-7.3, -6.9), Vector2(8.7, -9.1),
-		Vector2(-8.3, -14.1), Vector2(7.7, -16.4),
-		Vector2(-4.4, -21.2), Vector2(5.2, -3.4)
+	var places: Array[Vector2] = [
+		Vector2(-2.3, -9.3), Vector2(-0.75, -9.1),
+		Vector2(1.05, -9.55), Vector2(2.4, -11.0),
+		Vector2(-2.20, -12.40), Vector2(0.80, -13.50)
 	]
 	for i in range(specs.size()):
 		var spec: Array = specs[i]
-		var width: float = float(spec[0])
-		var height: float = float(spec[1])
-		var at: Vector2 = positions[i]
+		var at: Vector2 = places[i]
 		var gift := GIFT.new()
 		gift.name = "Gift_%02d" % (i + 1)
 		gift.item_id = StringName("summit_gift_%02d" % (i + 1))
-		gift.box_width = width
-		gift.box_depth = width
-		gift.box_height = height
+		gift.box_width = float(spec[0])
+		gift.box_depth = gift.box_width
+		gift.box_height = float(spec[1])
 		gift.paper_color = Color(spec[2])
-		gift.position = Vector3(at.x, _snow_height(at.y) + height * 0.5 + 0.005, at.y)
+		gift.position = Vector3(at.x, _snow_height(at.y) + gift.box_height * 0.5 + 0.005, at.y)
 		gifts_parent.add_child(gift)
+		gift.available = false # No pickup on the ascent; still breakable on the descent.
 		gifts.append(gift)
 
+func _canopy_radius_at(relative_height: float, angle: float) -> float:
+	# Follow the REAL silhouette of the six snow/foliage cones. The old
+	# hardcoded 6.10 -> 1.22 radius made baubles float far from the tree.
+	var model := tree.get_node_or_null("Visual/GiantSnowCoveredChristmasTree") as Node3D
+	if model == null:
+		return 0.0
+	var outer_radius: float = 0.0
+	for part in model.get_children():
+		var branch := part as MeshInstance3D
+		if branch == null:
+			continue
+		var label: String = String(branch.name)
+		if not label.begins_with("Foliage") and not label.begins_with("SnowCap"):
+			continue
+		var cone := branch.mesh as CylinderMesh
+		if cone == null:
+			continue
+		var low: float = (branch.position.y - cone.height * 0.5) * CHRISTMAS_TREE_SCALE
+		var high: float = (branch.position.y + cone.height * 0.5) * CHRISTMAS_TREE_SCALE
+		if relative_height < low or relative_height > high:
+			continue
+		var level: float = (relative_height - low) / (high - low)
+		var cone_radius: float = lerpf(cone.bottom_radius, cone.top_radius, level) * CHRISTMAS_TREE_SCALE
+		# The mesh is seven-sided; account for its polygonal contour as well.
+		var sector: float = TAU / float(cone.radial_segments)
+		var on_face: float = fposmod(angle + branch.rotation.y, sector)
+		var polygon_factor: float = cos(sector * 0.5) / cos(on_face - sector * 0.5)
+		outer_radius = maxf(outer_radius, cone_radius * polygon_factor)
+	return outer_radius
+
+func _ornament_overlaps_light_route(location: Vector3, ball_radius: float) -> bool:
+	# Keep the entire walkable strip free of floating decorations, including
+	# the space occupied by a player's head above the spiral.
+	var clearance: float = 1.42 + ball_radius
+	for point in light_path_centers:
+		var height_diff: float = location.y - point.y
+		if height_diff < -0.60 or height_diff > 1.90:
+			continue
+		var dx: float = location.x - point.x
+		var dz: float = location.z - point.z
+		if dx * dx + dz * dz < clearance * clearance:
+			return true
+	return false
+
 func _spawn_decorations() -> void:
-	# Most baubles already hang from the giant tree. Only TWO fell into the snow.
-	var colors: Array[Color] = [Color(0.96, 0.28, 0.29), Color(0.26, 0.64, 1.0)]
-	var points: Array[Vector2] = [Vector2(-7.3, -17.9), Vector2(6.7, -20.0)]
-	for i in range(ORNAMENTS_NEEDED):
-		var at: Vector2 = points[i]
-		var bauble := DECOR.new()
-		bauble.kind = &"ornament"
-		bauble.name = "FallenBauble%02d" % i
-		bauble.item_id = StringName("summit_ornament_%02d" % i)
-		bauble.ornament_color = colors[i]
-		bauble.position = Vector3(at.x, _snow_height(at.y) + 0.36, at.y)
-		gifts_parent.add_child(bauble)
-		ornaments.append(bauble)
-
-func _gift_socket_position(index: int) -> Vector3:
-	# Preview locations only. On installation we compute the EXACT height of the
-	# carried gift, so no gift ever hovers above the snow or another present.
-	var base := _tree_position()
-	var x: float = base.x + GIFT_STACK_BASE_OFFSET.x + float(index) * GIFT_STAIR_OFFSET.x
-	var z: float = base.z + GIFT_STACK_BASE_OFFSET.y + float(index) * GIFT_STAIR_OFFSET.y
-	var ground: float = _snow_height(z)
-	return Vector3(x, ground + 0.50 + float(index) * 0.94, z)
-
-func _ornament_socket_position(index: int) -> Vector3:
-	# Two missing ornaments are attached to the OUTSIDE of the lower boughs.
-	return _outer_ornament_position(index)
-
-func _fixed_bauble_position(index: int) -> Vector3:
-	# Four baubles are already hung on the OUTER circumference of the tree.
-	return _outer_ornament_position(index + ORNAMENTS_NEEDED)
-
-func _lights_knot_position() -> Vector3:
-	# Tangled lights at approximately the halfway point of the 20m tree.
-	var base := _tree_position()
-	var angle: float = deg_to_rad(-29.0)
-	return base + Vector3(cos(angle) * 4.45, 9.35, sin(angle) * 4.45)
-
-func _outer_ornament_position(step: int) -> Vector3:
-	# The spruce has a broad conical canopy. Every ornament is deliberately
-	# OUTSIDE that cone, not hidden within the trunk/branches.
-	var base := _tree_position()
-	var outer_radii: Array[float] = [6.00, 6.05, 5.75, 5.35, 5.10, 4.87]
-	var radius: float = outer_radii[clampi(step, 0, outer_radii.size() - 1)]
-	var angle: float = deg_to_rad(72.0 - float(step) * 17.0)
-	var elevation: float = 2.40 + float(step) * 1.14
-	return base + Vector3(cos(angle) * radius, elevation, sin(angle) * radius)
-
-func _stage_top(index: int) -> float:
-	# Legacy helper kept for the upper light path.
-	return _snow_height(_tree_position().z + STAGE_RADIUS) + 1.00 + float(index) * 0.56
-
-func _stage_at(index: int, center_offset: float) -> Vector3:
-	# Legacy helper kept for the upper light path.
-	var angle: float = STAGE_FIRST_ANGLE + STAGE_ANGLE_STEP * float(index)
-	var base := _tree_position()
-	return Vector3(base.x + cos(angle) * STAGE_RADIUS,
-		_stage_top(index) - center_offset, base.z + sin(angle) * STAGE_RADIUS)
-
-func _build_sockets() -> void:
-	# Present steps are real stacked boxes. Only the NEXT gift socket is active,
-	# so there are no glowing targets (or empty collisions) floating above snow.
-	for i in range(GIFTS_NEEDED):
-		var slot := SOCKET.new()
-		slot.name = "GiftStepSocket%02d" % i
-		slot.controller = self
-		slot.kind = &"gift"
-		slot.index = i
-		slot.position = _gift_socket_position(i)
-		terrain.add_child(slot)
-		step_sockets.append(slot)
-		sockets.append(slot)
-		_set_socket_active(slot, i == 0)
-	# Missing ornaments hang from branches at the outer edge, not within the pine.
-	for i in range(ORNAMENTS_NEEDED):
-		var slot := SOCKET.new()
-		slot.name = "MissingBaubleSocket%02d" % i
-		slot.controller = self
-		slot.kind = &"ornament"
-		slot.index = GIFTS_NEEDED + i
-		slot.position = _ornament_socket_position(i)
-		terrain.add_child(slot)
-		step_sockets.append(slot)
-		sockets.append(slot)
-		_add_tree_step_support(slot.position, GIFTS_NEEDED + i)
-	# The fairy lights are snagged on a mid-height OUTER branch.
-	knot_socket = SOCKET.new()
-	knot_socket.name = "TangledLightsAtMidTree"
-	knot_socket.controller = self
-	knot_socket.kind = &"lights_knot"
-	knot_socket.position = _lights_knot_position()
-	terrain.add_child(knot_socket)
-	sockets.append(knot_socket)
-	_add_tree_step_support(knot_socket.position, 10)
-
-func _set_socket_active(socket: StaticBody3D, enabled: bool) -> void:
-	# Do not hide the socket node itself: placed gifts become its children.
-	if not is_instance_valid(socket) or bool(socket.get("filled")):
-		return
-	socket.collision_layer = 1 if enabled else 0
-	socket.collision_mask = 1 if enabled else 0
-	var glow := socket.get_node_or_null("EmptySocketGlow") as MeshInstance3D
-	if is_instance_valid(glow):
-		glow.visible = enabled
-
-func _activate_next_gift_socket() -> void:
-	if gift_steps_placed >= GIFTS_NEEDED or gift_stack.is_empty():
-		return
-	var previous := gift_stack.back() as GIFT
-	var next_slot := step_sockets[gift_steps_placed]
-	# Move the target just above the previous box, no empty floating platforms.
-	next_slot.global_position = previous.global_position + Vector3(
-		GIFT_STAIR_OFFSET.x, previous.box_height * 0.5 + 0.48, GIFT_STAIR_OFFSET.y)
-	_set_socket_active(next_slot, true)
-
-func _add_tree_step_support(place: Vector3, index: int) -> void:
-	# A short branch reaches OUT of the canopy to a bauble, with a tiny hanging
-	# cord to its golden cap. This makes the outer-edge platform feel attached.
-	var base := _tree_position()
-	var radial: Vector3 = place - base
-	radial.y = 0.0
-	if radial.length_squared() < 0.01:
-		return
-	var direction: Vector3 = radial.normalized()
-	var inner: Vector3 = base + direction * maxf(1.0, radial.length() - 2.25)
-	inner.y = place.y + 1.05
-	var tip: Vector3 = place + direction * 0.10 + Vector3.UP * 1.06
-	var limb := MeshInstance3D.new()
-	limb.name = "OuterBoughSupport%02d" % index
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.08
-	mesh.bottom_radius = 0.20
-	mesh.height = inner.distance_to(tip)
-	mesh.radial_segments = 6
-	limb.mesh = mesh
-	limb.material_override = _material(Color(0.22, 0.15, 0.09))
-	limb.position = (inner + tip) * 0.5
-	limb.quaternion = Quaternion(Vector3.UP, (tip - inner).normalized())
-	terrain.add_child(limb)
-	if index == 10:
-		return  # Lights are caught on the branch itself, not hanging on a cord.
-	var cord := MeshInstance3D.new()
-	cord.name = "BaubleHangingCord%02d" % index
-	var cord_mesh := CylinderMesh.new()
-	cord_mesh.top_radius = 0.016
-	cord_mesh.bottom_radius = 0.016
-	cord_mesh.height = 0.38
-	cord_mesh.radial_segments = 5
-	cord.mesh = cord_mesh
-	cord.material_override = _material(Color(0.92, 0.78, 0.37))
-	cord.position = place + Vector3.UP * 0.88
-	terrain.add_child(cord)
-
-func _build_light_strands() -> void:
-	# A conspicuous knot of unlit colored bulbs on a reachable middle branch.
-	var knot := Node3D.new()
-	knot.name = "StuckUnlitChristmasLights"
-	knot.position = _lights_knot_position()
-	terrain.add_child(knot)
-	for i in range(10):
-		var part := MeshInstance3D.new()
-		part.name = "TangledBulb%02d" % i
-		var mesh := SphereMesh.new()
-		mesh.radius = 0.105
-		mesh.height = 0.21
-		mesh.radial_segments = 7
-		mesh.rings = 4
-		part.mesh = mesh
-		part.position = Vector3(sin(float(i) * 2.3) * 0.34, cos(float(i) * 1.8) * 0.21,
-			cos(float(i) * 2.3) * 0.34)
-		part.material_override = _material(Color(0.35, 0.40, 0.48))
-		knot.add_child(part)
+	# Finished Christmas tree: small baubles are attached to the OUTER
+	# boughs, not scattered at an unrelated radius around its empty air.
+	# No bauble is placed in the player's illuminated spiral walkway.
+	var ornaments_root := Node3D.new()
+	ornaments_root.name = "DecoratedOrnaments"
+	terrain.add_child(ornaments_root)
+	var base: Vector3 = _tree_position()
+	var colors: Array[Color] = [
+		Color(0.97, 0.25, 0.23), Color(0.26, 0.73, 1.0),
+		Color(0.96, 0.80, 0.29), Color(0.88, 0.36, 0.91),
+		Color(0.25, 0.88, 0.60)
+	]
+	var glass_materials: Array[StandardMaterial3D] = []
+	for tint in colors:
+		var glass := _material(tint, true)
+		glass.metallic = 0.46
+		glass.roughness = 0.20
+		glass_materials.append(glass)
+	var gold: StandardMaterial3D = _material(Color(0.90, 0.76, 0.37))
+	var thread: StandardMaterial3D = _material(Color(0.76, 0.77, 0.65))
+	# Height (metres from the root) / number of ornaments in each tier.
+	var tiers: Array[Vector2] = [
+		Vector2(4.65, 7), Vector2(6.10, 7), Vector2(7.55, 6),
+		Vector2(9.00, 6), Vector2(10.45, 6), Vector2(11.90, 5),
+		Vector2(13.35, 5), Vector2(14.80, 4), Vector2(16.25, 4),
+		Vector2(17.70, 3), Vector2(18.65, 2)
+	]
+	var occupied: Array[Vector3] = []
+	var occupied_sizes: Array[float] = []
+	var ornament_index: int = 0
+	for ring in range(tiers.size()):
+		var height: float = tiers[ring].x
+		var count: int = int(tiers[ring].y)
+		var size: float = lerpf(0.29, 0.18, height / TREE_HEIGHT)
+		for slot in range(count):
+			var found: bool = false
+			var chosen_angle: float = 0.0
+			var chosen_position: Vector3 = Vector3.ZERO
+			# Rotate around the bough if the light walkway crosses this spot.
+			for attempt in range(18):
+				var turn: float = float((attempt + 1) / 2) * 0.23
+				if attempt % 2 == 0:
+					turn = -turn
+				var angle: float = TAU * float(slot) / float(count) + float(ring) * 0.37 + turn
+				var branch_radius: float = _canopy_radius_at(height, angle)
+				if branch_radius < 0.30:
+					continue
+				# Sink the back of the ornament slightly into the foliage.
+				var radius: float = branch_radius + size * 0.22
+				var at: Vector3 = base + Vector3(cos(angle) * radius, height, sin(angle) * radius)
+				if _ornament_overlaps_light_route(at, size):
+					continue
+				var too_close: bool = false
+				for idx in range(occupied.size()):
+					var separation: float = size + occupied_sizes[idx] + 0.18
+					if at.distance_squared_to(occupied[idx]) < separation * separation:
+						too_close = true
+						break
+				if too_close:
+					continue
+				chosen_angle = angle
+				chosen_position = at
+				found = true
+				break
+			if not found:
+				continue
+			occupied.append(chosen_position)
+			occupied_sizes.append(size)
+			var bauble := Node3D.new()
+			bauble.name = "ChristmasBauble_%02d" % ornament_index
+			bauble.position = chosen_position
+			ornaments_root.add_child(bauble)
+			var ball := MeshInstance3D.new()
+			ball.name = "GlassBauble"
+			var sphere := SphereMesh.new()
+			sphere.radius = size
+			sphere.height = size * 2.0
+			sphere.radial_segments = 10
+			sphere.rings = 6
+			ball.mesh = sphere
+			ball.material_override = glass_materials[ornament_index % glass_materials.size()]
+			bauble.add_child(ball)
+			var cap := MeshInstance3D.new()
+			cap.name = "GoldenOrnamentCap"
+			var cap_mesh := CylinderMesh.new()
+			cap_mesh.top_radius = size * 0.22
+			cap_mesh.bottom_radius = size * 0.28
+			cap_mesh.height = 0.09
+			cap_mesh.radial_segments = 7
+			cap.mesh = cap_mesh
+			cap.material_override = gold
+			cap.position.y = size + 0.045
+			bauble.add_child(cap)
+			# Small inward/upward thread visually fastens the bauble to a branch.
+			var bottom: Vector3 = Vector3(0, size + 0.08, 0)
+			var top: Vector3 = Vector3(-cos(chosen_angle) * 0.22,
+				size + 0.29, -sin(chosen_angle) * 0.22)
+			var thread_mesh := CylinderMesh.new()
+			thread_mesh.top_radius = 0.011
+			thread_mesh.bottom_radius = 0.011
+			thread_mesh.height = top.distance_to(bottom)
+			thread_mesh.radial_segments = 6
+			var hanger := MeshInstance3D.new()
+			hanger.name = "OrnamentHanger"
+			hanger.mesh = thread_mesh
+			hanger.material_override = thread
+			hanger.position = (bottom + top) * 0.5
+			hanger.quaternion = Quaternion(Vector3.UP, (top - bottom).normalized())
+			bauble.add_child(hanger)
+			ornament_index += 1
 
 func _build_climb_route() -> void:
-	# The last outer bauble leads directly onto the beginning of the untangled
-	# fairy lights. One continuous collision surface replaces 96 intersecting
-	# boxes (whose edges previously acted like invisible walls).
-	for i in range(4):
-		_make_fixed_bauble_step(i)
+	# One continuous, already-lit, walkable spiral starts ON THE SNOW and
+	# wraps CLOCKWISE around the OUTSIDE of the entire decorated tree.
+	# There are no switches, missing steps, collectible decorations or puzzles.
 	climb_root = Node3D.new()
-	climb_root.name = "UnrolledWalkableChristmasLights"
+	climb_root.name = "ReadyChristmasLightSpiral"
 	terrain.add_child(climb_root)
-	var base := _tree_position()
-	var knot := _lights_knot_position()
-	# The outer ornaments travel CLOCKWISE as they climb (angles decrease).
-	# Continue that direction; the old counterclockwise ribbon doubled back
-	# over the player's path and looked like a wall to walk THROUGH.
-	var last_bauble: Vector3 = _fixed_bauble_position(3)
-	var before_last: Vector3 = _fixed_bauble_position(2)
-	var forward: Vector3 = last_bauble - before_last
-	forward.y = 0.0
-	forward = forward.normalized()
-	# Start at the FORWARD RIM of the last sphere, not through its center.
-	# The first cable lies at the sphere's top and leads to the light knot.
-	var entry: Vector3 = last_bauble + forward * 0.76 + Vector3.UP * 0.73
-	var knot_start: Vector3 = knot
-	var path: Array[Vector3] = [entry, knot_start]
-	climb_segments.append(_walkable_light_bridge("LightsFromLastBauble", entry, knot_start, -1))
-	var previous := knot_start
-	var start_angle: float = atan2(previous.z - base.z, previous.x - base.x)
-	var start_radius: float = Vector2(previous.x - base.x, previous.z - base.z).length()
-	var count: int = 96
+	var base: Vector3 = _tree_position()
+	var start_angle: float = PI * 0.5
+	var start_radius: float = 7.25
+	var first_z: float = base.z + start_radius
+	var spiral_start := Vector3(base.x, _snow_height(first_z) + 0.16, first_z)
+	# A low approach ramp points the player toward the beginning of the coil.
+	var approach_z: float = first_z + 0.85
+	var entry := Vector3(base.x - 1.85, _snow_height(approach_z) + 0.09, approach_z)
+	var path: Array[Vector3] = [entry, spiral_start]
+	climb_segments.append(_walkable_light_bridge("LightsEntranceFromSnow", entry, spiral_start, 0))
+	var previous: Vector3 = spiral_start
+	var count: int = 176
 	for i in range(count):
 		var progress: float = float(i + 1) / float(count)
-		# Negative rotation continues the clockwise ornament route.
-		var angle: float = start_angle - progress * TAU * 3.35
-		var radius: float = lerpf(start_radius, 1.30, progress)
-		var height: float = lerpf(knot_start.y, base.y + TREE_HEIGHT - 0.24, progress)
-		var point := Vector3(base.x + cos(angle) * radius, height, base.z + sin(angle) * radius)
-		climb_segments.append(_walkable_light_bridge("UnrolledLight%03d" % i, previous, point, i))
+		var angle: float = start_angle - progress * TAU * 3.65
+		var radius: float = lerpf(start_radius, 1.53, progress)
+		var elevation: float = lerpf(spiral_start.y, base.y + TREE_HEIGHT - 0.24, progress)
+		var point := base + Vector3(cos(angle) * radius, elevation - base.y, sin(angle) * radius)
+		climb_segments.append(_walkable_light_bridge("ReadyGlowingLight%03d" % i, previous, point, i + 1))
 		path.append(point)
 		previous = point
 	var top := base + Vector3(0.0, TREE_HEIGHT - 0.24, 0.0)
-	climb_segments.append(_walkable_light_bridge("LastLightsToSack", previous, top, count))
+	climb_segments.append(_walkable_light_bridge("LightsToSack", previous, top, count + 1))
 	path.append(top)
+	light_path_centers = path.duplicate()
 	_build_walkable_light_surface(path)
 	var landing := StaticBody3D.new()
 	landing.name = "SnowyLandingAtSack"
@@ -720,7 +746,8 @@ func _build_climb_route() -> void:
 	landing.add_child(visual)
 	climb_root.add_child(landing)
 	climb_segments.append(landing)
-	_set_route_enabled(false)
+	# It is fully functional from frame one, including during scene transitions.
+	_set_route_enabled(true)
 
 func _build_walkable_light_surface(centers: Array[Vector3]) -> void:
 	# Physical ramp: each short section is a CLOSED SOLID convex prism, not a
@@ -778,30 +805,6 @@ func _build_walkable_light_surface(centers: Array[Vector3]) -> void:
 		solid.shape = volume
 		route_surface_collision.add_child(solid)
 
-func _make_fixed_bauble_step(index: int) -> void:
-	var sphere := StaticBody3D.new()
-	sphere.name = "AlreadyHangingBaubleStep%02d" % index
-	sphere.position = _fixed_bauble_position(index)
-	var shape_node := CollisionShape3D.new()
-	var shape := SphereShape3D.new()
-	shape.radius = 0.75
-	shape_node.shape = shape
-	sphere.add_child(shape_node)
-	# A sphere is the landing surface: do not add a flat collision cap.
-	var visual := MeshInstance3D.new()
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.75
-	mesh.height = 1.50
-	mesh.radial_segments = 12
-	mesh.rings = 7
-	visual.mesh = mesh
-	var colors: Array[Color] = [Color(0.93, 0.25, 0.28), Color(0.96, 0.80, 0.30), Color(0.24, 0.67, 0.94)]
-	visual.material_override = _material(colors[index % colors.size()], true)
-	sphere.add_child(visual)
-	# No white snow platform: the player jumps onto the glossy curved ornament.
-	terrain.add_child(sphere)
-	_add_tree_step_support(sphere.position, index + GIFTS_NEEDED + ORNAMENTS_NEEDED)
-
 func _walkable_light_bridge(label: String, first: Vector3, last: Vector3, index: int) -> StaticBody3D:
 	var bridge := StaticBody3D.new()
 	bridge.name = label
@@ -850,147 +853,6 @@ func _set_route_enabled(enabled: bool) -> void:
 		body.collision_layer = 1 if is_landing else 0
 		body.collision_mask = 1 if is_landing else 0
 
-func _unroll_lights() -> void:
-	if lights_unrolling or climb_unlocked:
-		return
-	lights_unrolling = true
-	_set_hint("The lights are coming loose... Watch the glowing path unwind!")
-	var jingle := AudioStreamPlayer3D.new()
-	jingle.stream = PLACE_AUDIO
-	jingle.volume_db = -6.0
-	terrain.add_child(jingle)
-	jingle.global_position = knot_socket.global_position
-	jingle.finished.connect(jingle.queue_free)
-	jingle.play()
-	# Activate the SOLID walkable bridge before the first light unfolds.
-	# Otherwise a player who steps onto the visible first meters while the
-	# animation is running can pass straight through the uncollidable ribbon.
-	if is_instance_valid(route_surface_collision):
-		route_surface_collision.collision_layer = 1
-		route_surface_collision.collision_mask = 1
-	climb_root.show()
-	for i in range(climb_segments.size()):
-		var part := climb_segments[i]
-		part.show()
-		if i % 3 == 0:
-			await get_tree().create_timer(0.045, false).timeout
-	for body in climb_segments:
-		if body.name == "SnowyLandingAtSack":
-			body.collision_layer = 1
-			body.collision_mask = 1
-	lights_unrolling = false
-	climb_unlocked = true
-	lights_placed = LIGHTS_NEEDED
-	_refresh_tree_progress()
-	_set_hint("The fairy lights are now solid! Walk the glowing strand to the sack.")
-
-func _build_progress_ui() -> void:
-	progress_label = Label.new()
-	progress_label.name = "TreeProgress"
-	progress_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	progress_label.offset_top = 64.0
-	progress_label.offset_bottom = 98.0
-	progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	progress_label.add_theme_font_size_override("font_size", 18)
-	progress_label.add_theme_color_override("font_color", Color(0.98, 0.98, 1.0))
-	progress_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.91))
-	progress_label.add_theme_constant_override("shadow_offset_x", 2)
-	progress_label.add_theme_constant_override("shadow_offset_y", 2)
-	$Overlay.add_child(progress_label)
-	_refresh_tree_progress()
-
-func _refresh_tree_progress() -> void:
-	if not is_instance_valid(progress_label):
-		return
-	if GameState.phase == GameState.Phase.DESCENT:
-		progress_label.hide()
-		return
-	progress_label.text = "PRESENT STEPS %d/3    RETURNED BAUBLES %d/2    LIGHTS: %s" % [
-		gift_steps_placed, ornaments_placed, "UNROLLED" if climb_unlocked else ("UNROLLING" if lights_unrolling else "TANGLED")]
-
-func _all_lower_steps_done() -> bool:
-	return gift_steps_placed >= GIFTS_NEEDED and ornaments_placed >= ORNAMENTS_NEEDED
-
-func try_install_decoration(socket: StaticBody3D, caller: Node) -> void:
-	if GameState.phase != GameState.Phase.ASCENT or bool(socket.get("filled")):
-		return
-	var kind: StringName = socket.get("kind")
-	if kind == &"lights_knot":
-		if not _all_lower_steps_done():
-			_set_hint("Stack the presents and replace the two fallen baubles first.")
-			return
-		socket.call("set_filled")
-		_unroll_lights.call_deferred()
-		return
-	var item := caller.get("held_item") as Node3D
-	if kind == &"gift":
-		if socket.index != gift_steps_placed:
-			_set_hint("Place the presents from the bottom up, one resting on another.")
-			return
-		if not (item is GIFT):
-			_set_hint("Find a PRESENT and place it on the next step under the tree.")
-			return
-		var gift := item as GIFT
-		if gift_steps_placed == 0:
-			var first_pos := _gift_socket_position(0)
-			first_pos.y = _snow_height(first_pos.z) + gift.box_height * 0.5 + 0.005
-			socket.global_position = first_pos
-		else:
-			var lower := gift_stack.back() as GIFT
-			# True contact: upper bottom == lower top, regardless of gift sizes.
-			socket.global_position = lower.global_position + Vector3(
-				GIFT_STAIR_OFFSET.x,
-				(lower.box_height + gift.box_height) * 0.5,
-				GIFT_STAIR_OFFSET.y)
-		gift.reparent(socket, false)
-		gift.position = Vector3.ZERO
-		gift.rotation = Vector3.ZERO
-		gift.call("set_placed")
-		gift.available = false
-		gift_stack.append(gift)
-		gift_steps_placed += 1
-	else:
-		if not (item is DECOR) or item.get("kind") != &"ornament":
-			_set_hint("This outer branch needs one of the TWO fallen baubles.")
-			return
-		var bauble := item as DECOR
-		bauble.reparent(socket, false)
-		bauble.position = Vector3.ZERO
-		bauble.call("set_installed")
-		ornaments_placed += 1
-	socket.call("set_filled")
-	caller.set("held_item", null)
-	caller.set("pickup_parent", null)
-	caller.emit_signal("held_item_changed", null)
-	_activate_next_gift_socket()
-	_refresh_tree_progress()
-	var sound := AudioStreamPlayer3D.new()
-	sound.stream = PLACE_AUDIO
-	sound.volume_db = -12.0
-	terrain.add_child(sound)
-	sound.global_position = socket.global_position
-	sound.finished.connect(sound.queue_free)
-	sound.play()
-	if _all_lower_steps_done():
-		_set_hint("The steps are complete! Jump on the OUTER ornaments to the stuck lights halfway up!")
-
-func _build_preview() -> void:
-	preview = MeshInstance3D.new()
-	preview.name = "GiftPlacementPreview"
-	var mesh := BoxMesh.new()
-	preview.mesh = mesh
-	preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	preview_valid_material = StandardMaterial3D.new()
-	preview_valid_material.albedo_color = Color(0.42, 1.0, 0.62, 0.34)
-	preview_valid_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	preview_valid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	preview_invalid_material = StandardMaterial3D.new()
-	preview_invalid_material.albedo_color = Color(1.0, 0.27, 0.29, 0.28)
-	preview_invalid_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	preview_invalid_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	preview.hide()
-	add_child(preview)
-
 func _connect_targets() -> void:
 	if is_instance_valid(sack):
 		sack.connect("destroyed", _on_target_destroyed)
@@ -1013,176 +875,81 @@ func _start_wind() -> void:
 	wind.volume_db = -25.0
 	wind.play()
 
-func _physics_process(_delta: float) -> void:
-	if leaving_for_slope or LevelManager.travel_busy:
+# This is a local music player: it follows the level when it is parked or unloaded.
+# The peaceful theme belongs ONLY to the hero's ascent, not the villain's descent.
+func _start_summit_music() -> void:
+	if GameState.phase != GameState.Phase.ASCENT:
 		return
-	if cinematic or not is_instance_valid(player):
-		preview.hide()
+	if is_instance_valid(summit_music) and summit_music.playing:
+		return
+	if not is_instance_valid(summit_music):
+		summit_music = AudioStreamPlayer.new()
+		summit_music.name = "SummitPeacefulChristmas"
+		var melody: AudioStreamOggVorbis = CALM_CHRISTMAS_TRACK.duplicate() as AudioStreamOggVorbis
+		melody.loop = true
+		melody.loop_offset = 0.0
+		summit_music.stream = melody
+		add_child(summit_music)
+
+	var cfg := ConfigFile.new()
+	var user_music: float = 0.8
+	if cfg.load(AUDIO_SETTINGS_PATH) == OK:
+		user_music = clampf(float(cfg.get_value("menu", "music", 0.8)), 0.0, 1.0)
+
+	var music_bus: int = AudioServer.get_bus_index("Music")
+	var target_db: float = -6.0
+	if music_bus >= 0:
+		summit_music.bus = &"Music"
+		# Respect the Music slider when testing this scene directly with F6.
+		AudioServer.set_bus_volume_db(music_bus, linear_to_db(maxf(user_music, 0.0001)))
+	else:
+		summit_music.bus = &"Master"
+		target_db += linear_to_db(maxf(user_music, 0.0001))
+	if user_music <= 0.0:
+		target_db = -80.0
+
+	if is_instance_valid(summit_music_fade):
+		summit_music_fade.kill()
+	summit_music.volume_db = -80.0
+	summit_music.play()
+	if user_music > 0.0:
+		summit_music_fade = create_tween()
+		summit_music_fade.tween_property(summit_music, "volume_db", target_db, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _stop_summit_music(immediate: bool = false) -> void:
+	if is_instance_valid(summit_music_fade):
+		summit_music_fade.kill()
+	if not is_instance_valid(summit_music) or not summit_music.playing:
+		return
+	if immediate:
+		summit_music.stop()
+		return
+	# Short, deliberate fade as the player is handed over to the killer elf.
+	summit_music_fade = create_tween()
+	summit_music_fade.tween_property(summit_music, "volume_db", -80.0, 0.55).set_trans(Tween.TRANS_SINE)
+	summit_music_fade.tween_callback(summit_music.stop)
+
+
+func _physics_process(_delta: float) -> void:
+	if leaving_for_slope or LevelManager.travel_busy or cinematic or not is_instance_valid(player):
 		return
 	if GameState.phase == GameState.Phase.ASCENT:
-		_update_preview()
 		_update_ascent_hint()
-		_refresh_tree_progress()
 	else:
-		preview.hide()
 		_update_descent_hint()
 		if clear_complete and player.global_position.z >= 11.0 and absf(player.global_position.x) < 4.0:
 			leaving_for_slope = true
 			LevelManager.travel_between.call_deferred(3, LEVEL_03)
 
-func _update_preview() -> void:
-	var item := player.get("held_item") as Node3D
-	if item == null or not (item is GIFT):
-		preview.hide()
-		return
-	var gift := item as GIFT
-	var forward: Vector3 = -player.global_transform.basis.z
-	forward.y = 0.0
-	forward = forward.normalized()
-	var viewpoint: Vector3 = camera.global_position
-	var endpoint: Vector3 = viewpoint - camera.global_transform.basis.z * 3.5
-	var ray := PhysicsRayQueryParameters3D.create(viewpoint, endpoint, 1, [player.get_rid()])
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
-	var goal: Vector3 = viewpoint + forward * 2.0
-	if not hit.is_empty():
-		goal = hit["position"] as Vector3
-	var x: float = roundf(goal.x / GRID) * GRID
-	var z: float = roundf(goal.z / GRID) * GRID
-	var down := PhysicsRayQueryParameters3D.create(Vector3(x, 9.0, z), Vector3(x, -2.0, z), 1, [player.get_rid()])
-	var surface: Dictionary = get_world_3d().direct_space_state.intersect_ray(down)
-	var valid: bool = not surface.is_empty()
-	var support: Object = null
-	if valid:
-		support = surface["collider"]
-		var normal: Vector3 = surface["normal"]
-		valid = normal.y > 0.90
-	var ground_top: float = 0.0
-	if valid:
-		var contact: Vector3 = surface["position"]
-		ground_top = contact.y
-	preview_location = Vector3(x, ground_top + gift.box_height * 0.5 + 0.012, z)
-	if valid:
-		valid = _validate_placement(gift, support)
-	preview_ok = valid
-	var preview_mesh := preview.mesh as BoxMesh
-	preview_mesh.size = Vector3(gift.box_width, gift.box_height, gift.box_depth)
-	preview.global_position = preview_location
-	preview.material_override = preview_valid_material if valid else preview_invalid_material
-	preview.show()
-
-func _validate_placement(gift: GIFT, support: Object) -> bool:
-	var p: Vector3 = preview_location
-	if absf(p.x) > 10.2 or p.z < BUILD_MIN_Z or p.z > BUILD_MAX_Z:
-		return false
-	if p.distance_to(player.global_position) > 4.0:
-		return false
-	if p.y + gift.box_height * 0.5 > 9.0:
-		return false
-	if Vector2(p.x - CHRISTMAS_TREE_X, p.z - CHRISTMAS_TREE_Z).length() > BUILD_RADIUS:
-		return false
-	if support is GIFT:
-		var lower := support as GIFT
-		if lower.is_destroyed or not lower.available:
-			return false
-		if gift.box_width > lower.box_width + 0.16:
-			return false
-		if absf(p.x - lower.global_position.x) > (lower.box_width - gift.box_width * 0.65) * 0.5:
-			return false
-		if absf(p.z - lower.global_position.z) > (lower.box_depth - gift.box_depth * 0.65) * 0.5:
-			return false
-	# Never place inside the player or interpenetrate existing gifts.
-	if absf(p.x - player.global_position.x) < gift.box_width * 0.5 + 0.27 and absf(p.z - player.global_position.z) < gift.box_depth * 0.5 + 0.27 and p.y - gift.box_height * 0.5 < player.global_position.y + 1.05:
-		return false
-	for other in gifts:
-		if other == gift or bool(other.get("is_destroyed")) or not bool(other.get("available")):
-			continue
-		var other_pos: Vector3 = other.global_position
-		var other_w: float = float(other.get("box_width"))
-		var other_h: float = float(other.get("box_height"))
-		var other_d: float = float(other.get("box_depth"))
-		if absf(p.x - other_pos.x) < (gift.box_width + other_w) * 0.5 - 0.035 and absf(p.z - other_pos.z) < (gift.box_depth + other_d) * 0.5 - 0.035:
-			if absf(p.y - other_pos.y) < (gift.box_height + other_h) * 0.5 - 0.06:
-				return false
-	return true
-
-## Called only by Player when Q is pressed; does not affect any other level.
-func try_drop_carried(caller: Node3D) -> bool:
-	var item := caller.get("held_item") as Node3D
-	if item == null:
-		return false
-	if item is DECOR:
-		if GameState.phase != GameState.Phase.ASCENT:
-			return true
-		var forward: Vector3 = -player.global_transform.basis.z
-		forward.y = 0.0
-		forward = forward.normalized()
-		var put: Vector3 = player.global_position + forward * 1.2
-		if put.distance_to(_tree_position()) < 1.5:
-			_set_hint("Move away from the trunk before dropping the decoration.")
-			return true
-		item.reparent(gifts_parent, true)
-		item.global_position = Vector3(put.x, _snow_height(put.z) + 0.38, put.z)
-		item.call("set_placed")
-		caller.set("held_item", null)
-		caller.set("pickup_parent", null)
-		caller.emit_signal("held_item_changed", null)
-		return true
-	if not (item is GIFT):
-		return false
-	if GameState.phase != GameState.Phase.ASCENT:
-		return true
-	_update_preview()
-	if not preview_ok:
-		_set_hint("RED = blocked. Look at a flat surface; put larger gifts underneath.")
-		return true
-	item.reparent(gifts_parent, true)
-	item.global_position = preview_location
-	item.rotation = Vector3.ZERO
-	item.call("set_placed")
-	caller.set("held_item", null)
-	caller.set("pickup_parent", null)
-	caller.emit_signal("held_item_changed", null)
-	preview.hide()
-	var place_sound := AudioStreamPlayer3D.new()
-	place_sound.stream = PLACE_AUDIO
-	place_sound.unit_size = 3.0
-	place_sound.volume_db = -13.0
-	gifts_parent.add_child(place_sound)
-	place_sound.global_position = preview_location
-	place_sound.finished.connect(place_sound.queue_free)
-	place_sound.play()
-	_refresh_tree_progress()
-	return true
-
 func _update_ascent_hint() -> void:
-	var held := player.get("held_item") as Node3D
-	if held is GIFT:
-		_set_hint("E: add this gift to the present staircase UNDER the tree. Q: drop freely.")
-		return
-	if held is DECOR:
-		_set_hint("E: put this bauble on an OUTER branch so you can jump on it. Q: drop it.")
-		return
 	var target: Object = _looked_at()
-	if target is GIFT:
-		_set_hint("E: pick up a present. Stack THREE physically on the snow under the tree.")
-	elif target is DECOR:
-		_set_hint("E: pick up a fallen bauble. Restore the platforms OUTSIDE the branches.")
-	elif target is SOCKET:
-		var kind: StringName = target.get("kind")
-		if kind == &"lights_knot":
-			_set_hint("E: UNROLL THE TANGLED LIGHTS! They will form the final path to the top.")
-		elif kind == &"gift":
-			_set_hint("Missing present step. Carry a gift and press E here.")
-		else:
-			_set_hint("Missing ornament on an OUTER branch. Carry a fallen bauble and press E.")
-	elif target == sack:
-		_set_hint("E: inspect the sack at the top of the tree.")
-	elif climb_unlocked:
-		_set_hint("FOLLOW THE GLOWING LIGHTS up to Santa's sack!")
-	elif _all_lower_steps_done():
-		_set_hint("Jump along the baubles on the OUTSIDE of the tree. Press E at the tangled lights.")
+	if target == sack:
+		_set_hint("E: open Santa's sack at the top of the Christmas tree.")
+	elif player.global_position.y > _tree_position().y + TREE_HEIGHT * 0.70:
+		_set_hint("Almost there! Follow the Christmas lights to the sack.")
 	else:
-		_set_hint("Build three PRESENT steps from the snowy ground. Use the OUTER baubles to reach the lights halfway up!")
+		_set_hint("The tree is already decorated. WALK UP THE GLOWING LIGHT SPIRAL from the snow to the very top!")
 
 func _update_descent_hint() -> void:
 	if clear_complete:
@@ -1212,7 +979,6 @@ func begin_revelation() -> void:
 	if cinematic or reveal_done or GameState.phase != GameState.Phase.ASCENT:
 		return
 	cinematic = true
-	preview.hide()
 	player.set_controls_enabled(false)
 	_set_hint("")
 	# The player reaches the sack, then the pursuer appears behind him.
@@ -1229,6 +995,8 @@ func begin_revelation() -> void:
 	var swap: Node = TAKEOVER.new()
 	add_child(swap)
 	await swap.play(self, player, camera, fade)
+	# The character swap has actually happened inside takeover.play().
+	_stop_summit_music()
 	swap.queue_free()
 	GameState.current_level = 4
 	reveal_done = true
@@ -1259,25 +1027,15 @@ func _release_hero_item_before_takeover() -> void:
 	player.held_item_changed.emit(null)
 
 func _bind_tree_decorations() -> void:
-	# Everything attached to the branches MUST be a descendant of the tree's
-	# falling Visual. Previously outer branches and baubles lived under Terrain
-	# and remained hovering upright after the trunk was punched over.
+	# The ornaments and illuminated route must fall with the trunk when chopped.
 	var visual := tree.get_node("Visual") as Node3D
-	# If revisiting after the tree was already chopped, temporarily restore the
-	# upright pose so decorations get the same local coordinates as a fresh run.
 	var fallen_rotation: Vector3 = visual.rotation
 	visual.rotation = Vector3.ZERO
 	tree_decorations = Node3D.new()
 	tree_decorations.name = "FallingBranchesOrnamentsAndLights"
 	visual.add_child(tree_decorations)
-	for socket in sockets:
-		if socket.get("kind") != &"gift":
-			socket.reparent(tree_decorations, true)
-	# Reparent actual ornaments, their branch/cord meshes and the knot decoration.
 	for child in terrain.get_children():
-		if child == tree or child == tree_decorations:
-			continue
-		if child.name.begins_with("AlreadyHangingBaubleStep") or child.name.begins_with("OuterBoughSupport") or child.name.begins_with("BaubleHangingCord") or child.name == "StuckUnlitChristmasLights":
+		if child.name == "DecoratedOrnaments":
 			child.reparent(tree_decorations, true)
 	if is_instance_valid(climb_root):
 		climb_root.reparent(tree_decorations, true)
@@ -1287,20 +1045,10 @@ func _bind_tree_decorations() -> void:
 		_set_route_enabled(false)
 
 func begin_tree_collapse() -> void:
-	# Called at the SEVENTH punch, before the trunk starts rotating.
-	# Decorations move together with the falling tree; they cannot remain as
-	# stationary collision obstacles suspended in space.
+	# Called at the seventh punch: the full decorated tree falls as a unit.
 	if tree_collapse_started:
 		return
 	tree_collapse_started = true
-	for socket in sockets:
-		if socket.get("kind") != &"gift":
-			socket.collision_layer = 0
-			socket.collision_mask = 0
-	for child in tree_decorations.get_children():
-		if child is StaticBody3D:
-			(child as StaticBody3D).collision_layer = 0
-			(child as StaticBody3D).collision_mask = 0
 	if is_instance_valid(route_surface_collision):
 		route_surface_collision.collision_layer = 0
 		route_surface_collision.collision_mask = 0
@@ -1312,8 +1060,7 @@ func _set_descent_ui() -> void:
 	objective.text = "MAKE SHIT CHRISTMAS"
 	objective.add_theme_color_override("font_color", Color(1.0, 0.19, 0.23))
 	_set_hint("A NEW ELF. A NEW MISSION. E: throw the sack; LEFT CLICK: chop the tree and smash gifts.")
-	_refresh_tree_progress()
-	# Old gifts stay wherever the player stacked them; no reset at phase switch.
+	# The fully decorated presents remain breakable during the descent.
 	for gift in gifts:
 		gift.call("_refresh_marker")
 

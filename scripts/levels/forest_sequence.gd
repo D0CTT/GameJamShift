@@ -2,7 +2,10 @@ extends Node3D
 ## Prototipo de la salida del nivel 1. No modifica el Player ni el muñeco.
 signal forest_completed(carried_lights: Node3D)
 const RETRO_FX = preload("res://scenes/components/retro_effects.tscn")
+const ZOMBIE_REINDEER = preload("res://scripts/components/zombie_reindeer_scare.gd")
+const ZOMBIE_THUNDER = preload("res://assets/audio/ambience/zombie_reindeer_thunder.wav")
 const SNOW_PINE = preload("res://scenes/art/level_01/snow_pine.tscn")
+const CABIN_SHELL = preload("res://scenes/art/level_02/cabin_shell.tscn")
 const FOREST_SHADE = preload("res://shaders/forest_shade.gdshader")
 const MOON_SURFACE = preload("res://shaders/night_moon.gdshader")
 
@@ -84,17 +87,16 @@ func _physics_process(_delta: float) -> void:
 	# Entrada de ida: solo se abre con las luces. Desde dentro siempre se
 	# puede volver al claro, incluso al haber soltado las luces con Q.
 	var returning: bool = GameState.phase == GameState.Phase.DESCENT
-	# El edificio solo se revela despues del susto; sigue visible al regresar.
-	if is_instance_valid(cabin):
-		cabin.visible = event_finished or completed or returning
+	# La misma cabaña se ve desde ambos niveles. El relámpago solo revela
+	# mejor la fachada; nunca aparece una cabaña distinta de golpe.
 	var should_open: bool = carrying or z < -6.0 or completed or returning
 	if should_open != gate_open:
 		gate_open = should_open
 		gate_shape.set_deferred("disabled", gate_open)
 		(gate.get_node("MeshInstance3D") as MeshInstance3D).hide()
 	var darkness := smoothstep(0.0, 1.0, clampf((-z - 5.0) / 6.0, 0.0, 1.0))
-	environment.ambient_light_energy = lerpf(initial_ambient, 0.16 if returning else 0.065, darkness)
-	moon.light_energy = lerpf(initial_moon, 0.18 if returning else 0.035, darkness)
+	environment.ambient_light_energy = lerpf(initial_ambient, 0.09 if returning else 0.065, darkness)
+	moon.light_energy = lerpf(initial_moon, 0.07 if returning else 0.035, darkness)
 	environment.background_color = initial_background.lerp(Color(0.012, 0.020, 0.034), darkness)
 	environment.fog_density = lerpf(clearing_fog_density, 0.055, darkness)
 	hint.hide()
@@ -103,7 +105,10 @@ func _physics_process(_delta: float) -> void:
 	if z < -11.0 and carrying and not event_started and not returning:
 		event_started = true
 		_run_scare.call_deferred(player.get("held_item"))
-	if z < -27.0:
+	# Nivel 1: la entrada al nivel 2 queda a ~3 m de la MISMA puerta
+	# (en el nivel 1 está en z=-35.05; en el nivel 2, en z=-3.75).
+	# No volver a activar la transición durante el regreso del antagonista.
+	if GameState.phase == GameState.Phase.ASCENT and z < -32.0:
 		if integrated_transition and completed:
 			arriving = true
 			_arrive.call_deferred()
@@ -217,10 +222,11 @@ func _run_scare(lights: Node3D) -> void:
 	_set_lights(lamp, bulbs, states, energy, true)
 	# Una figura cruza el sendero a unos metros por delante; no persigue.
 	var crossing_z := maxf(-28.6, player.global_position.z - 3.0)
-	shadow.position = Vector3(-1.65, 0, crossing_z)
+	shadow.position = Vector3(-1.65, 0.0, crossing_z)
 	shadow.show()
+	_play_zombie_thunder()
 	var movement := create_tween()
-	movement.tween_property(shadow, "position:x", 1.8, 0.58)
+	movement.tween_property(shadow, "position:x", 1.8, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	await movement.finished
 	shadow.hide()
 	# La cabaña se hace legible entre la niebla después del susto.
@@ -339,7 +345,9 @@ func _build_forest() -> void:
 	gate = _boundary(props, Vector3(0, 0.95, -6), Vector3(3.55, 1.9, 0.45), dark_mat) as StaticBody3D
 	gate.name = "ForestGate"
 	gate_shape = gate.get_node("CollisionShape3D") as CollisionShape3D
-	exit_gate = _boundary(props, Vector3(0, 0.95, -29.5), Vector3(12, 1.9, 0.25), dark_mat) as StaticBody3D
+	# La vieja barrera de z=-29.5 cortaba el trayecto ANTES de la fachada.
+	# La barrera queda más allá de la casa; el cambio ocurre en z=-32.
+	exit_gate = _boundary(props, Vector3(0, 0.95, -39.4), Vector3(12, 1.9, 0.25), dark_mat) as StaticBody3D
 	# Forma un camino de unos 3 m, con árboles decorativos más allá.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 518
@@ -347,29 +355,49 @@ func _build_forest() -> void:
 		for side in [-1, 1]:
 			_tree(Vector3(side * rng.randf_range(2.15, 3.0), 0, -7.5 - i * 1.7), rng.randf_range(2.4, 3.4))
 			_tree(Vector3(side * rng.randf_range(4.0, 5.2), 0, -8.0 - i * 1.7), rng.randf_range(2.8, 4.0))
-	# Silueta baja y ambigua, sin colisión ni IA.
-	shadow = Node3D.new()
+	# Reno zombi low-poly: reemplaza el antiguo screamer rectangular.
+	shadow = ZOMBIE_REINDEER.new() as Node3D
+	shadow.name = "ZombieReindeerScare"
 	props.add_child(shadow)
-	_box(shadow, Vector3(0, 0.48, 0), Vector3(0.30, 0.65, 0.20), dark_mat, false)
-	_box(shadow, Vector3(0, 0.91, 0), Vector3(0.30, 0.27, 0.25), dark_mat, false)
+	shadow.rotation.y = -PI * 0.5
+	shadow.scale = Vector3.ONE * 0.80
 	shadow.hide()
-	# Maqueta de la cabaña, no el interior del nivel 2.
-	cabin = Node3D.new()
+	# La fachada ahora reutiliza EXACTAMENTE la escena real de la cabaña del nivel 2.
+	# La posicion relativa hace coincidir la puerta: -31.30 - 3.75 = -35.05.
+	# El jugador cruza de escena en -32 y reaparece en -0.70,
+	# a los mismos 3.05 m de la puerta real del nivel 2.
+	cabin = CABIN_SHELL.instantiate() as Node3D
+	cabin.name = "CabinExteriorPreview"
 	props.add_child(cabin)
-	cabin.position = Vector3(0, 0, -36.0)
-	_box(cabin, Vector3(0, 1.15, 0), Vector3(4.0, 2.3, 3.0), wood_mat)
-	var left_roof := _box(cabin, Vector3(-1.03, 2.55, 0), Vector3(2.38, 0.22, 3.55), roof_mat, false)
-	left_roof.rotation_degrees.z = 26.0
-	var right_roof := _box(cabin, Vector3(1.03, 2.55, 0), Vector3(2.38, 0.22, 3.55), roof_mat, false)
-	right_roof.rotation_degrees.z = -26.0
-	_box(cabin, Vector3(0, 0.94, 1.52), Vector3(0.88, 1.88, 0.08), dark_mat, false)
-	_box(cabin, Vector3(1.26, 1.28, 1.53), Vector3(0.65, 0.70, 0.08), warm_mat, false)
-	_box(cabin, Vector3(1.26, 1.28, 1.58), Vector3(0.05, 0.70, 0.025), dark_mat, false)
-	_box(cabin, Vector3(1.26, 1.28, 1.58), Vector3(0.65, 0.05, 0.025), dark_mat, false)
+	cabin.position = Vector3(0.0, 0.0, -31.30)
+	# Es un duplicado visual: sin objetos interactuables ni colisiones de puertas.
+	# La cabaña interactiva sigue viviendo solo en la escena del nivel 2.
+	for body in cabin.find_children("*", "CollisionObject3D", true, false):
+		(body as CollisionObject3D).collision_layer = 0
+		(body as CollisionObject3D).collision_mask = 0
+	for shape_node in cabin.find_children("*", "CollisionShape3D", true, false):
+		(shape_node as CollisionShape3D).set_deferred("disabled", true)
+	# Luz adicional sutil tras el susto, encima de las dos lámparas originales.
 	cabin_lamp = OmniLight3D.new()
+	cabin_lamp.name = "CabinRevealGlow"
 	cabin.add_child(cabin_lamp)
-	cabin_lamp.position = Vector3(0, 2.05, 2.15)
-	cabin_lamp.light_color = Color(0.78, 0.84, 1.0)
+	cabin_lamp.position = Vector3(0.0, 1.8, -3.35)
+	cabin_lamp.light_color = Color(1.0, 0.69, 0.37)
 	cabin_lamp.light_energy = 0.0
-	cabin_lamp.omni_range = 6.5
-	cabin.hide()
+	cabin_lamp.omni_range = 5.5
+	cabin.show()
+
+
+func _play_zombie_thunder() -> void:
+	# Coincide con el destello al aparecer el reno; no modifica la música.
+	var sfx := AudioStreamPlayer.new()
+	sfx.name = "ZombieThunder"
+	sfx.stream = ZOMBIE_THUNDER
+	sfx.volume_db = -3.0
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		sfx.bus = &"SFX"
+	add_child(sfx)
+	sfx.finished.connect(sfx.queue_free)
+	sfx.play()
+	fade.color = Color(0.72, 0.84, 1.0, 0.43)
+	create_tween().tween_property(fade, "color:a", 0.0, 0.24)

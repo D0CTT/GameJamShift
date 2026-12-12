@@ -8,11 +8,16 @@ extends Node3D
 const LEVEL_01 := "res://scenes/levels/level_01/level_01_intro.tscn"
 const LEVEL_03 := "res://scenes/levels/level_03/level_03_chase.tscn"
 const ART := preload("res://scripts/levels/level_02_art.gd")
+const REAR_PINE := preload("res://scenes/art/level_01/snow_pine.tscn")
+const REAR_ROCK := preload("res://scenes/art/level_01/snow_rock.tscn")
+const FRONT_FOREST_SHADE := preload("res://shaders/cabin_forest_transition.gdshader")
 const RETRO := preload("res://scenes/components/retro_effects.tscn")
 const BELL := preload("res://assets/audio/placement_bell.wav")
 const SUCCESS := preload("res://assets/audio/christmas_complete.wav")
 const KNOCK := preload("res://assets/audio/ambience/branch_snap_02.wav")
 const WIND := preload("res://assets/audio/ambience/winter_wind.wav")
+const ZOMBIE_REINDEER := preload("res://scripts/components/zombie_reindeer_scare.gd")
+const ZOMBIE_THUNDER := preload("res://assets/audio/ambience/zombie_reindeer_thunder.wav")
 const DESTRUCTION_IDS: Array[StringName] = [
 	&"cabin_milk", &"cabin_cookies", &"cabin_stocking_destroy_0",
 	&"cabin_stocking_destroy_1", &"cabin_stocking_destroy_2",
@@ -28,6 +33,8 @@ const DESTRUCTION_IDS: Array[StringName] = [
 @onready var progress: Label = $Overlay/Progress
 @onready var objective: Label = $Player/HUD/Objective
 @onready var audio: AudioStreamPlayer = $AmbientWind
+@onready var cabin_world: WorldEnvironment = $WorldEnvironment
+@onready var cabin_moon: DirectionalLight3D = $Moon
 
 var leaving := false
 var descent_ready := false
@@ -35,10 +42,20 @@ var inside_door_open := false
 var back_door_open := false
 var last_phase: int = -1
 var tip: String = ""
+var front_forest_materials: Dictionary = {}
+var exterior_environment: Environment
+var reindeer_scare_started := false
+var window_zombie: Node3D
 
 func _ready() -> void:
 	GameState.current_level = 2
+	# Create a scene-local environment so exterior fog does not mutate other levels.
+	exterior_environment = cabin_world.environment.duplicate() as Environment
+	cabin_world.environment = exterior_environment
 	add_child(RETRO.instantiate())
+	_build_rear_mountain_view()
+	_build_front_dark_forest()
+	_prepare_window_zombie()
 	audio.stream = WIND
 	audio.volume_db = -20.0
 	audio.play()
@@ -68,11 +85,13 @@ func get_travel_items() -> Node3D:
 func prepare_travel_arrival() -> void:
 	leaving = false
 	if GameState.phase == GameState.Phase.DESCENT:
-		player.global_position = Vector3(0.0, 0.06, -18.35)
+		player.global_position = Vector3(0.0, 0.06, -17.35)
 		player.rotation.y = PI
 		_prepare_descent()
 	else:
-		player.global_position = Vector3(0.0, 0.06, 7.30)
+		# Aparece a la misma distancia de la puerta que al salir del bosque
+		# del nivel 1. La puerta real está en z=-3.75.
+		player.global_position = Vector3(0.0, 0.06, -0.70)
 		player.rotation.y = 0.0
 		_apply_ascent_progress()
 	var head := player.get_node("Head") as Node3D
@@ -84,6 +103,7 @@ func travel_failed() -> void:
 	leaving = false
 
 func _physics_process(_delta: float) -> void:
+	_update_dark_forest_atmosphere()
 	if last_phase != GameState.phase:
 		last_phase = GameState.phase
 		if GameState.phase == GameState.Phase.DESCENT:
@@ -92,11 +112,23 @@ func _physics_process(_delta: float) -> void:
 	if leaving or LevelManager.travel_busy:
 		return
 	if GameState.phase == GameState.Phase.ASCENT:
+		# Susto al entrar por primera vez en la cabaña; nunca durante el regreso.
+		if not reindeer_scare_started and _flag("front_open") and player.global_position.z < -3.95:
+			_trigger_zombie_scare()
 		# Entering the back room registers the discovery, even if E is not pressed.
 		if _flag("inside_open") and not _flag("evidence") and player.global_position.z < -12.65:
 			_inspect_evidence()
+		# Do not teleport on E: walk through the *open* rear doorway first.
+		# The rear door is at z=-16.2; Level 3 reproduces it at z=+3.8.
+		# z=-18.2 here therefore maps to z=+1.8 in the next scene.
+		if back_door_open and _flag("evidence") and player.global_position.z <= -18.2 and absf(player.global_position.x) < 1.65:
+			leaving = true
+			LevelManager.travel_between.call_deferred(3, LEVEL_03)
+			return
 	if GameState.phase == GameState.Phase.DESCENT:
-		if player.global_position.z > 8.35 and _remaining_destruction() == 0:
+		# Regreso: cruzar el mismo punto de llegada, no caminar por un
+		# bosque desconectado hasta el borde viejo de z=8.35.
+		if player.global_position.z > -0.70 and _remaining_destruction() == 0:
 			leaving = true
 			LevelManager.travel_between.call_deferred(1, LEVEL_01)
 
@@ -311,8 +343,138 @@ func _open_rear_door() -> void:
 	_play(BELL)
 	_tip("Head through the rear door.")
 	_update_hud()
-	leaving = true
-	LevelManager.travel_between.call_deferred(3, LEVEL_03)
+	# The level changes only after physically crossing the doorway.
+
+# Level 2 previously ended in fog beyond its rear forest boundary. Give the
+# open doorway a snowy road and mountain silhouettes consistent with Level 3.
+# These are distant visuals; the actual seam is traversed before the barrier.
+func _build_rear_mountain_view() -> void:
+	var group := Node3D.new()
+	group.name = "RearMountainContinuation"
+	add_child(group)
+	var ice := StandardMaterial3D.new()
+	ice.albedo_color = Color(0.74, 0.83, 0.93)
+	ice.roughness = 0.9
+	var path := MeshInstance3D.new()
+	path.name = "SnowyTrailBeyondCabin"
+	var slab := BoxMesh.new()
+	slab.size = Vector3(5.6, 0.24, 10.0)
+	path.mesh = slab
+	path.material_override = ice
+	path.position = Vector3(0, 0.12, -26.0)
+	path.rotation.x = 0.048
+	group.add_child(path)
+	for side in [-1, 1]:
+		for i in range(4):
+			var side_sign: float = float(side)
+			var distance: float = float(i)
+			var pine_node := REAR_PINE.instantiate() as Node3D
+			pine_node.name = "RearMountainPine"
+			pine_node.position = Vector3(side_sign * (4.1 + 0.5 * float(i % 2)), 0.15 + distance * 0.09, -23.2 - distance * 2.7)
+			pine_node.scale = Vector3.ONE * (1.1 + distance * 0.17)
+			group.add_child(pine_node)
+			var rock_node := REAR_ROCK.instantiate() as Node3D
+			rock_node.name = "RearMountainRock"
+			rock_node.position = Vector3(side_sign * (6.2 + 0.8 * float(i % 2)), -0.65, -23.4 - distance * 2.7)
+			rock_node.scale = Vector3(3.1, 3.0 + distance * 0.3, 3.5)
+			group.add_child(rock_node)
+
+# El exterior de la cabaña es el extremo opuesto del mismo bosque oscuro
+# del nivel 1. Antes el suelo y los pinos eran demasiado claros al regresar.
+# Los objetos extra son decorativos: no alteran las colisiones ni el trigger.
+# Continuity fix: level 1 has a narrow, dark pine corridor. The old level 2
+# 'continuation' started beyond the z=9.3 barrier, so the player could not see
+# the actual transition. Make it visible already from the cabin porch at z=7.3.
+# These pines, stones and ground are VISUAL ONLY: no new collisions or triggers.
+func _build_front_dark_forest() -> void:
+	var forest := art.get_node_or_null("Forest") as Node3D
+	if forest == null or forest.has_node("DarkForestContinuation"):
+		return
+	var corridor := Node3D.new()
+	corridor.name = "DarkForestContinuation"
+	forest.add_child(corridor)
+
+	# Overlap the original level-2 ground and go beyond its visible end. The
+	# route stays centered at x=0, just like the level-1 forest passage.
+	var snow := StandardMaterial3D.new()
+	snow.albedo_color = Color(0.59, 0.69, 0.80)
+	snow.roughness = 1.0
+	var ground := MeshInstance3D.new()
+	ground.name = "DeepForestSnow"
+	var ground_mesh := BoxMesh.new()
+	ground_mesh.size = Vector3(8.8, 0.16, 25.0)
+	ground.mesh = ground_mesh
+	ground.material_override = snow
+	ground.position = Vector3(0.0, -0.085, 19.0)
+	corridor.add_child(ground)
+
+	var trail := MeshInstance3D.new()
+	trail.name = "ContinuousDarkTrail"
+	var trail_mesh := BoxMesh.new()
+	trail_mesh.size = Vector3(2.7, 0.024, 24.0)
+	trail.mesh = trail_mesh
+	trail.material_override = snow
+	trail.position = Vector3(0.0, 0.018, 18.1)
+	corridor.add_child(trail)
+
+	# Two rows on each side, matching the tight tunnel of level 1. The first
+	# trees are BEFORE z=9.3 (visible in the exact screenshot the user sent).
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 71103
+	for i in range(13):
+		var distance: float = float(i)
+		var zz: float = 4.3 + distance * 1.75
+		for side in [-1, 1]:
+			var sign: float = float(side)
+			var inner := REAR_PINE.instantiate() as Node3D
+			inner.name = "DarkPassageInnerPine"
+			inner.position = Vector3(sign * rng.randf_range(2.42, 2.85), 0.0, zz)
+			inner.scale = Vector3.ONE * rng.randf_range(1.06, 1.34)
+			corridor.add_child(inner)
+			var outer := REAR_PINE.instantiate() as Node3D
+			outer.name = "DarkPassageOuterPine"
+			outer.position = Vector3(sign * rng.randf_range(4.10, 4.90), 0.0, zz + 0.85)
+			outer.scale = Vector3.ONE * rng.randf_range(1.36, 1.78)
+			corridor.add_child(outer)
+			if i >= 3 and i % 3 == 0:
+				var rock := REAR_ROCK.instantiate() as Node3D
+				rock.name = "DarkPassageSideRock"
+				rock.position = Vector3(sign * 5.25, -0.27, zz)
+				rock.scale = Vector3.ONE * rng.randf_range(1.15, 1.7)
+				corridor.add_child(rock)
+
+	# Shader affects original forest, front path, ground and the added trees.
+	# Cabin shell, indoor room and its lamps are deliberately left untouched.
+	_shade_front_forest(forest)
+
+func _shade_front_forest(root: Node) -> void:
+	if root is MeshInstance3D:
+		var visual := root as MeshInstance3D
+		if visual.mesh != null and visual.mesh.get_surface_count() == 1:
+			var original := visual.get_active_material(0) as StandardMaterial3D
+			if original != null:
+				var color: Color = original.albedo_color
+				if not front_forest_materials.has(color):
+					var material := ShaderMaterial.new()
+					material.shader = FRONT_FOREST_SHADE
+					material.set_shader_parameter("base_color", color)
+					front_forest_materials[color] = material
+				visual.material_override = front_forest_materials[color] as ShaderMaterial
+	for child in root.get_children():
+		_shade_front_forest(child)
+
+# Depth changes only while the player is outside, toward the level-1 forest.
+# Inside the cabin (negative Z), original lighting and fog are restored.
+func _update_dark_forest_atmosphere() -> void:
+	if exterior_environment == null:
+		return
+	# La iluminación en el punto de transición (-0.70) coincide con
+	# la oscuridad del final del nivel 1, con el porche iluminado al acercarse.
+	var depth: float = smoothstep(0.0, 1.0, clampf((player.global_position.z + 3.7) / 3.4, 0.0, 1.0))
+	exterior_environment.ambient_light_energy = lerpf(0.27, 0.065, depth)
+	exterior_environment.fog_density = lerpf(0.014, 0.055, depth)
+	exterior_environment.fog_light_color = Color(0.08, 0.13, 0.19).lerp(Color(0.008, 0.013, 0.025), depth)
+	cabin_moon.light_energy = lerpf(0.29, 0.035, depth)
 
 func _on_held_item_changed(_item: Node3D) -> void:
 	if _held_id() == &"cabin_wreath":
@@ -334,6 +496,7 @@ func _apply_ascent_progress() -> void:
 		# Evidence room should remain visible and lit after discovery.
 		art.set_cabin_lighting(true)
 	if _flag("rear_open"):
+		back_door_open = true
 		_swing_door(art.back_door, 1.58)
 	if _flag("wreath_taken") and not _flag("front_open"):
 		art.key_item.show()
@@ -435,3 +598,65 @@ func _play(stream: AudioStream) -> void:
 	add_child(sound)
 	sound.finished.connect(sound.queue_free)
 	sound.play()
+
+
+# Sustituye la silueta de bloques antigua de la ventana por un reno real.
+func _prepare_window_zombie() -> void:
+	for old_part in art.window_shadow.get_children():
+		if old_part is MeshInstance3D:
+			(old_part as MeshInstance3D).hide()
+	window_zombie = ZOMBIE_REINDEER.new() as Node3D
+	window_zombie.name = "ZombieReindeerAtWindow"
+	art.window_shadow.add_child(window_zombie)
+	window_zombie.position = Vector3(0.0, -0.65, -0.16)
+	window_zombie.rotation.y = PI
+	window_zombie.scale = Vector3.ONE * 0.43
+	art.window_shadow.hide()
+
+
+func _trigger_zombie_scare() -> void:
+	if reindeer_scare_started or LevelManager.travel_busy:
+		return
+	reindeer_scare_started = true
+	art.window_shadow.show()
+	# El sonido golpea a la vez que el reno aparece.
+	var sound := AudioStreamPlayer.new()
+	sound.name = "ZombieThunder"
+	sound.stream = ZOMBIE_THUNDER
+	sound.volume_db = -3.0
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		sound.bus = &"SFX"
+	add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
+
+	# Cruza rápidamente de lado, en lugar de agrandarse delante de la cámara.
+	# El script del reno anima patas, cuello, cabeza y cuerpo durante el cruce.
+	var camera := player.get_node_or_null("Head/Camera3D") as Camera3D
+	var closeup: Node3D
+	if camera != null:
+		closeup = ZOMBIE_REINDEER.new() as Node3D
+		closeup.name = "ZombieReindeerCloseup"
+		camera.add_child(closeup)
+		closeup.position = Vector3(-1.45, -0.7, -2.35)
+		closeup.rotation.y = PI * 0.5
+		closeup.scale = Vector3.ONE * 0.48
+		var pass_tween := create_tween().set_parallel(true)
+		pass_tween.tween_property(closeup, "position:x", 1.52, 0.32).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		pass_tween.tween_property(closeup, "position:z", -2.05, 0.32)
+
+	var screen_flash := ColorRect.new()
+	screen_flash.name = "ZombieLightningFlash"
+	screen_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Overlay.add_child(screen_flash)
+	screen_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen_flash.color = Color(0.80, 0.89, 1.0, 0.58)
+	var flash_anim := create_tween()
+	flash_anim.tween_property(screen_flash, "color:a", 0.0, 0.12)
+	await get_tree().create_timer(0.36, false).timeout
+	if is_instance_valid(closeup):
+		closeup.queue_free()
+	if is_instance_valid(art) and is_instance_valid(art.window_shadow):
+		art.window_shadow.hide()
+	if is_instance_valid(screen_flash):
+		screen_flash.queue_free()

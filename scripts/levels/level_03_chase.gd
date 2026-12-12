@@ -2,25 +2,31 @@ extends Node3D
 
 enum Stage { APPROACH, GLIMPSE, CHASE, IMPACT, ESCAPED, DEFEAT, DESCENT }
 
+const TORCH = preload("res://scripts/components/level03_torch.gd")
 const TRACK = preload("res://scripts/levels/level_03_track.gd")
 const PURSUER = preload("res://scripts/levels/level_03_pursuer.gd")
-const SLEIGH = preload("res://scripts/levels/level_03_sleigh.gd")
 const SNOW_PUFF = preload("res://scripts/components/snow_puff.gd")
+const CABIN_SHELL = preload("res://scenes/art/level_02/cabin_shell.tscn")
 const RETRO = preload("res://scenes/components/retro_effects.tscn")
 const BELL = preload("res://assets/audio/forest_sleigh_bell.wav")
-const CHAINS = preload("res://assets/audio/ambience/sleigh_chains_accelerating.wav")
-const HIT = preload("res://assets/audio/ambience/sleigh_crash_impact.wav")
+const CHAINS = preload("res://assets/audio/ambience/sleigh_launch_synced.wav")
 const REVEAL = preload("res://assets/audio/boss/elf_evil_laugh.wav")
+const CHASE_MUSIC = preload("res://assets/audio/music/level03_terror_ambiental.ogg")
 const STEPS: Array[AudioStream] = [
 	preload("res://assets/audio/ambience/snow_step_01.wav"),
 	preload("res://assets/audio/ambience/snow_step_03.wav"),
 ]
 const CABIN := "res://scenes/levels/level_02/level_02_cabin.tscn"
 const SUMMIT := "res://scenes/levels/level_04/level_04_summit.tscn"
-const START := Vector3(0, 0.06, 1.0)
+const START := Vector3(0, 0.06, 1.8)
 const HIGH_START := Vector3(-0.88, 3.98, -56.45)
-const SLEIGH_STOP_Z := -50.2
+const PURSUER_GATE_Z := -56.85
 const SHELF_Z := -52.25
+const EXIT_GATE_Z := -57.45
+const REQUIRED_PULLS := 8
+const GATE_LIFT_HEIGHT := 3.35
+const CHAIN_POSITION := Vector3(-1.75, 4.87, -56.4)
+const MUSIC_SETTINGS_PATH := "user://makeshift_menu.cfg"
 
 @onready var player: CharacterBody3D = $Player
 @onready var head: Node3D = $Player/Head
@@ -28,7 +34,7 @@ const SHELF_Z := -52.25
 @onready var objective: Label = $Player/HUD/Objective
 @onready var track: TRACK = $Track
 @onready var pursuer: PURSUER = $Pursuer
-@onready var sleigh: SLEIGH = $Sleigh
+@onready var old_sleigh: Node3D = $Sleigh
 @onready var steps: AudioStreamPlayer3D = $Pursuer/PursuerSteps
 @onready var cue: AudioStreamPlayer = $Cue
 @onready var hint: Label = $Overlay/Hint
@@ -41,19 +47,82 @@ var step_index := 0
 var checkpoint := START
 var leaving := false
 var retry_available := false
+var exit_door: StaticBody3D
+var exit_door_closed: Vector3
+var exit_door_tween: Tween
+var exit_gate_open: bool = false
+var exit_sign: Label3D
+var chase_music: AudioStreamPlayer
+var music_tween: Tween
+var music_target_db: float = -14.0
+var chase_elapsed: float = 0.0
+var pursuer_laugh: AudioStreamPlayer3D
+var next_laugh_in: float = 0.0
+var chain_sfx: AudioStreamPlayer
+var chain_visual: Node3D
+var chain_handle: Node3D
+var pull_count: int = 0
+var next_pull_key: Key = KEY_E
+var chain_pull_until: float = 0.0
+var chain_tween: Tween
+var chain_prompt: PanelContainer
+var chain_prompt_key: Label
+var chain_prompt_progress: ProgressBar
+var chain_prompt_count: Label
+var chain_prompt_tween: Tween
+var exit_sealing: bool = false
 
 func _ready() -> void:
 	GameState.current_level = 3
 	GameState.skin_color = &"villain" if GameState.controlled_elf == &"villain" else &"green"
 	add_child(RETRO.instantiate())
-	sleigh.pushed.connect(_push_sleigh)
+	# The old sled stays in the source scene but is hidden and non-interactive.
+	old_sleigh.hide()
+	old_sleigh.set_deferred("collision_layer", 0)
+	old_sleigh.set_deferred("collision_mask", 0)
 	for snowman in track.snowmen:
 		snowman.destroyed.connect(_on_snowman_destroyed)
 	LanguageManager.language_changed.connect(_on_language_changed)
 	if AudioServer.get_bus_index(&"SFX") >= 0:
 		cue.bus = &"SFX"
 		steps.bus = &"SFX"
+	_build_cabin_rear()
+	_build_exit_gate()
+	_prepare_chase_music()
+	_prepare_pursuer_laugh()
+	_prepare_chain_sfx()
+	_build_chain_prompt()
+	# The exit is closed during the chase and open on the return trip.
 	prepare_travel_arrival()
+
+# Level 3 starts immediately outside the exact rear wall of Level 2's cabin.
+# The scene is shifted so its real rear doorway at z=-16.2 aligns with z=3.8.
+func _build_cabin_rear() -> void:
+	var cabin := CABIN_SHELL.instantiate() as Node3D
+	cabin.name = "Level02CabinRearContinuation"
+	cabin.position = Vector3(0, 0, 20.0)
+	add_child(cabin)
+	var rear := cabin.get_node_or_null("RearDoor") as StaticBody3D
+	if rear != null:
+		rear.collision_layer = 0
+		rear.collision_mask = 0
+		var panel := rear.get_node_or_null("Visual") as Node3D
+		if panel != null:
+			panel.rotation.y = 1.58
+	# Replicate the icy-blue rear path of Level 2, centered at local z=-18+20.
+	# It overlaps the start of the mountain track but does not block movement.
+	var rear_path := MeshInstance3D.new()
+	rear_path.name = "MatchingCabinRearPath"
+	var path_mesh := BoxMesh.new()
+	path_mesh.size = Vector3(2.8, 0.025, 4.0)
+	rear_path.mesh = path_mesh
+	var path_material := StandardMaterial3D.new()
+	path_material.albedo_color = Color(0.48, 0.61, 0.73)
+	path_material.roughness = 0.86
+	rear_path.material_override = path_material
+	rear_path.position = Vector3(0, 0.016, 2.0)
+	add_child(rear_path)
+	# The open rear door is now visible behind the player, with no fake wall.
 
 func get_travel_player() -> Node3D:
 	return player
@@ -63,7 +132,10 @@ func get_travel_items() -> Node3D:
 
 func prepare_travel_arrival() -> void:
 	leaving = false
+	exit_sealing = false
 	if GameState.phase == GameState.Phase.DESCENT:
+		_stop_chase_music(0.0)
+		_set_exit_gate_open(true, false)
 		stage = Stage.DESCENT
 		track.set_descent(true)
 		_place_player(HIGH_START, PI)
@@ -75,10 +147,12 @@ func prepare_travel_arrival() -> void:
 		objective.add_theme_color_override("font_color", Color(1.0, 0.23, 0.26))
 		_update_descent_hint()
 	elif GameState.level_03_completed:
+		_stop_chase_music(0.0)
+		_set_exit_gate_open(true, false)
 		stage = Stage.ESCAPED
 		_place_player(HIGH_START, 0.0)
 		_show_crash_aftermath()
-		hint.text = "Follow the blue lights to the summit."
+		hint.text = ""
 	else:
 		_reset_chase()
 
@@ -103,29 +177,238 @@ func _physics_process(delta: float) -> void:
 		Stage.CHASE:
 			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				_advance_pursuer(delta)
-			if p.z < SHELF_Z:
-				hint.text = "E · Look at the sleigh and push."
-			elif p.z < -15.0:
+			var chain_near := _near_chain()
+			_update_chain_prompt(chain_near)
+			if chain_near:
+				hint.text = ""
+			elif p.z < SHELF_Z:
+				hint.text = "La puerta sigue cerrada."
+			elif p.z < -43.0:
+				hint.text = "Hay una salida entre la nieve."
+			else:
 				hint.text = ""
 		Stage.ESCAPED:
-			if p.z <= -58.6:
-				_travel(4, SUMMIT)
+			_update_chain_prompt(false)
+			# Walk a few steps past the arch before the gate slams behind.
+			# Exactly matches the arrival offset in level 4 (11.6 -> 8.5).
+			if p.z <= -60.55 and not exit_sealing:
+				_seal_gate_and_enter_summit()
 		Stage.DESCENT:
 			if player.is_on_floor():
 				checkpoint = p + Vector3.UP * 0.06
-			if p.z >= 2.6 and _snowmen_remaining() == 0:
+			if p.z >= 2.85 and _snowmen_remaining() == 0:
 				_travel(2, CABIN)
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not retry_available or stage != Stage.DEFEAT:
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if stage == Stage.CHASE and _near_chain():
+			if event.physical_keycode == KEY_E or event.physical_keycode == KEY_Q:
+				get_viewport().set_input_as_handled()
+				_try_pull_chain(event.physical_keycode)
+				return
+		if stage == Stage.DEFEAT and retry_available and event.physical_keycode == KEY_R:
+			get_viewport().set_input_as_handled()
+			_reset_chase()
+			player.call("set_controls_enabled", true)
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+# Large, readable, contextual quick-time prompt. Built in code so the patch
+# only replaces this script and works at any screen resolution.
+func _build_chain_prompt() -> void:
+	chain_prompt = PanelContainer.new()
+	chain_prompt.name = "ChainQuickTimePrompt"
+	chain_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	chain_prompt.anchor_left = 0.5
+	chain_prompt.anchor_right = 0.5
+	chain_prompt.anchor_top = 1.0
+	chain_prompt.anchor_bottom = 1.0
+	chain_prompt.offset_left = -238.0
+	chain_prompt.offset_right = 238.0
+	chain_prompt.offset_top = -247.0
+	chain_prompt.offset_bottom = -68.0
+	chain_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chain_prompt.visible = false
+	chain_prompt.pivot_offset = Vector2(238.0, 100.0)
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0.035, 0.044, 0.059, 0.90)
+	frame.border_color = Color(0.77, 0.39, 0.19, 0.95)
+	frame.set_border_width_all(2)
+	frame.set_corner_radius_all(13)
+	frame.set_content_margin_all(15)
+	frame.shadow_color = Color(0, 0, 0, 0.64)
+	frame.shadow_size = 12
+	chain_prompt.add_theme_stylebox_override("panel", frame)
+	$Overlay.add_child(chain_prompt)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 7)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chain_prompt.add_child(content)
+	var heading := Label.new()
+	heading.text = "¡LEVANTA EL PORTÓN!"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 24)
+	heading.add_theme_color_override("font_color", Color(1.0, 0.87, 0.70))
+	content.add_child(heading)
+	var instruction := HBoxContainer.new()
+	instruction.alignment = BoxContainer.ALIGNMENT_CENTER
+	instruction.add_theme_constant_override("separation", 18)
+	content.add_child(instruction)
+	var left_note := Label.new()
+	left_note.text = "PULSA"
+	left_note.add_theme_font_size_override("font_size", 19)
+	left_note.add_theme_color_override("font_color", Color(0.88, 0.91, 0.95))
+	instruction.add_child(left_note)
+	var key_panel := PanelContainer.new()
+	key_panel.custom_minimum_size = Vector2(88, 70)
+	var key_style := StyleBoxFlat.new()
+	key_style.bg_color = Color(0.90, 0.76, 0.48)
+	key_style.border_color = Color(1.0, 0.95, 0.78)
+	key_style.set_border_width_all(3)
+	key_style.set_corner_radius_all(9)
+	key_panel.add_theme_stylebox_override("panel", key_style)
+	instruction.add_child(key_panel)
+	chain_prompt_key = Label.new()
+	chain_prompt_key.text = "E"
+	chain_prompt_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	chain_prompt_key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	chain_prompt_key.add_theme_font_size_override("font_size", 45)
+	chain_prompt_key.add_theme_color_override("font_color", Color(0.09, 0.09, 0.10))
+	key_panel.add_child(chain_prompt_key)
+	var right_note := Label.new()
+	right_note.text = "AHORA"
+	right_note.add_theme_font_size_override("font_size", 19)
+	right_note.add_theme_color_override("font_color", Color(0.88, 0.91, 0.95))
+	instruction.add_child(right_note)
+	var progress_row := HBoxContainer.new()
+	progress_row.add_theme_constant_override("separation", 10)
+	content.add_child(progress_row)
+	chain_prompt_progress = ProgressBar.new()
+	chain_prompt_progress.custom_minimum_size = Vector2(365, 18)
+	chain_prompt_progress.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chain_prompt_progress.max_value = REQUIRED_PULLS
+	chain_prompt_progress.show_percentage = false
+	var bar_bg := StyleBoxFlat.new()
+	bar_bg.bg_color = Color(0.12, 0.14, 0.18)
+	bar_bg.set_corner_radius_all(5)
+	chain_prompt_progress.add_theme_stylebox_override("background", bar_bg)
+	var bar_fill := StyleBoxFlat.new()
+	bar_fill.bg_color = Color(0.95, 0.43, 0.19)
+	bar_fill.set_corner_radius_all(5)
+	chain_prompt_progress.add_theme_stylebox_override("fill", bar_fill)
+	progress_row.add_child(chain_prompt_progress)
+	chain_prompt_count = Label.new()
+	chain_prompt_count.text = "0/8"
+	chain_prompt_count.add_theme_font_size_override("font_size", 16)
+	chain_prompt_count.add_theme_color_override("font_color", Color(1, 0.91, 0.74))
+	progress_row.add_child(chain_prompt_count)
+
+func _update_chain_prompt(show_prompt: bool, pulled: bool = false) -> void:
+	if not is_instance_valid(chain_prompt):
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
-		get_viewport().set_input_as_handled()
-		_reset_chase()
-		player.call("set_controls_enabled", true)
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	var should_show := show_prompt and stage == Stage.CHASE and pull_count < REQUIRED_PULLS
+	if not should_show:
+		chain_prompt.hide()
+		if is_instance_valid(chain_prompt_tween):
+			chain_prompt_tween.kill()
+		chain_prompt.scale = Vector2.ONE
+		return
+	chain_prompt.show()
+	chain_prompt_key.text = "E" if next_pull_key == KEY_E else "Q"
+	chain_prompt_progress.value = pull_count
+	chain_prompt_count.text = "%d/%d" % [pull_count, REQUIRED_PULLS]
+	if pulled:
+		if is_instance_valid(chain_prompt_tween):
+			chain_prompt_tween.kill()
+		chain_prompt.scale = Vector2(1.075, 1.075)
+		chain_prompt_tween = create_tween()
+		chain_prompt_tween.tween_property(chain_prompt, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _near_chain() -> bool:
+	var p := player.global_position
+	return Vector2(p.x - CHAIN_POSITION.x, p.z - CHAIN_POSITION.z).length() < 2.35 and absf(p.y - CHAIN_POSITION.y) < 2.7
+
+func _try_pull_chain(key: Key) -> void:
+	if stage != Stage.CHASE or not _near_chain() or key != next_pull_key:
+		return
+	if Time.get_ticks_msec() / 1000.0 < chain_pull_until:
+		return
+	chain_pull_until = Time.get_ticks_msec() / 1000.0 + 0.23
+	pull_count += 1
+	next_pull_key = KEY_Q if key == KEY_E else KEY_E
+	chain_sfx.pitch_scale = randf_range(0.92, 1.10)
+	chain_sfx.play()
+	_update_chain_prompt(true, true)
+	if is_instance_valid(chain_tween):
+		chain_tween.kill()
+	chain_handle.position.y = 0.0
+	chain_tween = create_tween()
+	chain_tween.tween_property(chain_handle, "position:y", -0.36, 0.11).set_trans(Tween.TRANS_CUBIC)
+	chain_tween.tween_property(chain_handle, "position:y", 0.0, 0.17).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# The chain lifts the portcullis one notch with each alternating key.
+	# Only the vertical position changes; the door never swings.
+	if is_instance_valid(exit_door_tween):
+		exit_door_tween.kill()
+	var lift_height: float = GATE_LIFT_HEIGHT * float(pull_count) / float(REQUIRED_PULLS)
+	var target_y: float = exit_door_closed.y + lift_height
+	exit_door_tween = create_tween()
+	exit_door_tween.tween_property(exit_door, "position:y", target_y + 0.055, 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	exit_door_tween.tween_property(exit_door, "position:y", target_y, 0.11).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if pull_count >= REQUIRED_PULLS:
+		_finish_chain_escape()
+
+func _finish_chain_escape() -> void:
+	stage = Stage.IMPACT
+	hint.text = "¡LA ESCALERA ESTÁ ABIERTA!"
+	_update_chain_prompt(false)
+	_set_exit_gate_open(true, true)
+	_stop_chase_music(0.35)
+	# The chase has ended, so the player can run straight to the stairs.
+	GameState.level_03_completed = true
+	checkpoint = HIGH_START
+	stage = Stage.ESCAPED
+	create_tween().tween_property(camera, "fov", 75.0, 0.35)
+
+# The gate falls behind the player before the level transition.
+# Freeze controls during the brief close so nobody can be trapped in the panel.
+func _seal_gate_and_enter_summit() -> void:
+	if exit_sealing or leaving or stage != Stage.ESCAPED:
+		return
+	exit_sealing = true
+	player.call("set_controls_enabled", false)
+	player.velocity = Vector3.ZERO
+	hint.text = "¡EL PORTÓN SE CIERRA DETRÁS DE TI!"
+	if is_instance_valid(exit_door_tween):
+		exit_door_tween.kill()
+	# Let the player turn their head toward the gate before it falls.
+	# Slower than a teleport: a heavy vertical gate, with a final jolt.
+	exit_door_tween = create_tween()
+	exit_door_tween.tween_property(exit_door, "position:y", exit_door_closed.y + 0.16, 0.62).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	exit_door_tween.tween_property(exit_door, "position:y", exit_door_closed.y, 0.13).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	if is_instance_valid(chain_sfx):
+		chain_sfx.pitch_scale = 0.73
+		chain_sfx.play()
+	await exit_door_tween.finished
+	if not is_inside_tree() or stage != Stage.ESCAPED:
+		return
+	exit_gate_open = false
+	exit_door.set_deferred("collision_layer", 1)
+	exit_door.set_deferred("collision_mask", 1)
+	await get_tree().create_timer(0.25, false).timeout
+	if is_inside_tree():
+		_travel(4, SUMMIT)
 
 func _reset_chase() -> void:
+	exit_sealing = false
+	if is_instance_valid(chain_sfx):
+		chain_sfx.stop()
+	_stop_chase_music(0.0)
+	_set_exit_gate_open(false, false)
+	pull_count = 0
+	_update_chain_prompt(false)
+	next_pull_key = KEY_E
+	chain_pull_until = 0.0
+	if is_instance_valid(chain_handle):
+		chain_handle.position.y = 0.0
 	stage = Stage.APPROACH
 	stride_clock = 0.0
 	retry_available = false
@@ -136,7 +419,7 @@ func _reset_chase() -> void:
 	pursuer.rotation = Vector3.ZERO
 	camera.fov = 75.0
 	_place_player(START, 0.0)
-	hint.text = "Follow the lanterns uphill."
+	hint.text = ""
 
 func _reveal_shadow() -> void:
 	stage = Stage.GLIMPSE
@@ -149,16 +432,26 @@ func _reveal_shadow() -> void:
 	await get_tree().create_timer(0.48, false).timeout
 	await _aim_at(Vector3(0, TRACK.trail_height(-11.0) + 0.85, -11.0), 0.42).finished
 	stage = Stage.CHASE
-	hint.text = "RUN · Shift to sprint · Space to jump"
+	hint.text = ""
+	_start_chase_music()
+	next_laugh_in = 1.15
 	player.call("set_controls_enabled", true)
 	create_tween().tween_property(camera, "fov", 81.0, 0.45)
 
 func _advance_pursuer(delta: float) -> void:
+	_update_pursuer_laugh(delta)
 	var p := player.global_position
 	var lead := pursuer.position.z - p.z
 	var speed := lerpf(3.35, 4.65, smoothstep(5.5, 15.0, lead))
-	var was_moving := pursuer.position.z > SLEIGH_STOP_Z
-	pursuer.position.z = maxf(SLEIGH_STOP_Z, pursuer.position.z - speed * delta)
+	# Pulse and pitch tighten as the pursuer closes in, without a loud stinger.
+	if is_instance_valid(chase_music) and chase_music.playing:
+		var danger := 1.0 - smoothstep(2.0, 15.0, lead)
+		chase_music.pitch_scale = 1.0
+		chase_elapsed += delta
+		if chase_elapsed > 2.4:
+			chase_music.volume_db = lerpf(chase_music.volume_db, music_target_db + 1.0 * danger, minf(delta * 2.0, 1.0))
+	var was_moving := pursuer.position.z > PURSUER_GATE_Z
+	pursuer.position.z = maxf(PURSUER_GATE_Z, pursuer.position.z - speed * delta)
 	var lane_x := clampf(p.x, -1.7, 1.7)
 	for block in TRACK.BOULDERS:
 		if absf(pursuer.position.z - block.y) < 2.1:
@@ -184,42 +477,15 @@ func _advance_pursuer(delta: float) -> void:
 			steps.play()
 	else:
 		pursuer.set_pose(0.0)
-	if p.z >= SHELF_Z and p.distance_to(pursuer.position) < 1.05:
+	if p.distance_to(pursuer.position) < 1.25 or (p.z <= SHELF_Z and pursuer.position.z <= PURSUER_GATE_Z + 0.12):
 		_lose(true)
 
-func _push_sleigh(caller: Node3D) -> void:
-	if caller != player or stage != Stage.CHASE or player.position.z >= SHELF_Z:
-		return
-	stage = Stage.IMPACT
-	hint.text = ""
-	player.call("set_controls_enabled", false)
-	sleigh.set_deferred("collision_layer", 0)
-	_play_cue(CHAINS, -10.0)
-	var impact := pursuer.position
-	await _aim_at(sleigh.position.lerp(impact, 0.7) + Vector3.UP * 0.4, 0.48).finished
-	var slide := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	slide.tween_property(sleigh, "position", impact + Vector3.UP * 0.09, 0.72)
-	slide.tween_property(sleigh, "rotation:y", -0.16, 0.72)
-	await slide.finished
-	_play_cue(HIT, -9.0)
-	SNOW_PUFF.spawn(self, impact + Vector3.UP * 0.24, 50)
-	pursuer.set_revealed(true)
-	var tumble := create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tumble.tween_property(pursuer, "position", Vector3(-2.2, TRACK.trail_height(-49.6) + 0.12, -49.6), 0.52)
-	tumble.tween_property(pursuer, "rotation:z", PI * 0.5, 0.52)
-	tumble.tween_property(sleigh, "position", Vector3(1.8, TRACK.trail_height(-49.15) + 0.09, -49.15), 0.52)
-	tumble.tween_property(sleigh, "rotation:z", -0.13, 0.52)
-	await tumble.finished
-	GameState.level_03_completed = true
-	checkpoint = HIGH_START
-	await _aim_at(Vector3(0, 4.95, -60), 0.52).finished
-	stage = Stage.ESCAPED
-	hint.text = "Follow the blue lights to the summit."
-	player.call("set_controls_enabled", true)
-	create_tween().tween_property(camera, "fov", 75.0, 0.35)
-
 func _lose(caught: bool) -> void:
+	if is_instance_valid(chain_sfx):
+		chain_sfx.stop()
 	stage = Stage.DEFEAT
+	_update_chain_prompt(false)
+	_stop_chase_music(0.32)
 	player.call("set_controls_enabled", false)
 	hint.text = ""
 	steps.stop()
@@ -239,14 +505,13 @@ func _lose(caught: bool) -> void:
 	retry_available = true
 
 func _show_crash_aftermath() -> void:
+	_set_exit_gate_open(true, false)
 	pursuer.position = Vector3(-2.2, TRACK.trail_height(-49.6) + 0.12, -49.6)
 	pursuer.rotation.z = PI * 0.5
 	pursuer.set_revealed(true)
 	pursuer.set_pose(0.0)
 	pursuer.show()
-	sleigh.position = Vector3(1.8, TRACK.trail_height(-49.15) + 0.09, -49.15)
-	sleigh.rotation = Vector3(0.0, -0.16, -0.13)
-	sleigh.set_deferred("collision_layer", 0)
+
 
 func _on_snowman_destroyed(_id: StringName) -> void:
 	_update_descent_hint()
@@ -267,6 +532,7 @@ func _update_descent_hint() -> void:
 	hint.text = "Return to the cabin below." if remaining == 0 else tr("Destroy the snowmen · %d/%d · Left click") % [track.snowmen.size() - remaining, track.snowmen.size()]
 
 func _travel(level_number: int, scene_path: String) -> void:
+	_stop_chase_music(0.16)
 	leaving = true
 	LevelManager.travel_between.call_deferred(level_number, scene_path)
 
@@ -285,6 +551,257 @@ func _aim_at(target: Vector3, duration: float) -> Tween:
 	tween.tween_property(player, "rotation:y", player.rotation.y + angle_difference(player.rotation.y, yaw), duration)
 	tween.tween_property(head, "rotation:x", clampf(pitch, -1.25, 1.25), duration)
 	return tween
+
+# -- Level 03: an exit opened by alternating pulls while the elf pursues. --
+func _gate_material(tint: Color, glow: bool = false) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.82
+	mat.emission_enabled = glow
+	if glow:
+		mat.emission = tint
+		mat.emission_energy_multiplier = 1.65
+	return mat
+
+func _gate_box(parent: Node3D, label: String, size: Vector3, offset: Vector3, tint: Color, glow: bool = false) -> MeshInstance3D:
+	var visual := MeshInstance3D.new()
+	visual.name = label
+	var box := BoxMesh.new()
+	box.size = size
+	visual.mesh = box
+	visual.material_override = _gate_material(tint, glow)
+	visual.position = offset
+	parent.add_child(visual)
+	return visual
+
+func _build_exit_gate() -> void:
+	var root := Node3D.new()
+	root.name = "ChainLockedExit"
+	add_child(root)
+	var ground_y: float = TRACK.trail_height(EXIT_GATE_Z)
+	var pine := Color(0.38, 0.22, 0.15)
+	var old_wood := Color(0.23, 0.14, 0.11)
+	var frost := Color(0.86, 0.94, 1.0)
+	# A full-width solid vertical sliding gate, lifted by the chain.
+	exit_door = StaticBody3D.new()
+	exit_door.name = "HeavyWoodenExitDoor"
+	exit_door_closed = Vector3(-2.625, ground_y + 1.25, EXIT_GATE_Z)
+	exit_door.position = exit_door_closed
+	root.add_child(exit_door)
+	var blocker := CollisionShape3D.new()
+	var panel_shape := BoxShape3D.new()
+	panel_shape.size = Vector3(5.25, 2.52, 0.45)
+	blocker.shape = panel_shape
+	blocker.position.x = 2.625
+	exit_door.add_child(blocker)
+	for i in range(8):
+		var x: float = -2.29 + float(i) * 0.655
+		_gate_box(exit_door, "FrozenPlank%02d" % i, Vector3(0.64, 2.48, 0.30),
+			Vector3(x + 2.625, 0, 0), pine if i % 2 == 0 else old_wood)
+	for y in [-0.73, 0.69]:
+		_gate_box(exit_door, "HorizontalBrace", Vector3(5.15, 0.19, 0.41), Vector3(2.625, y, 0.18), old_wood)
+	_gate_box(exit_door, "SnowCap", Vector3(5.24, 0.17, 0.50), Vector3(2.625, 1.32, 0.01), frost)
+	# Metal reinforcement on a vertically sliding door (no hinges).
+	for band_y in [-0.78, 0.78]:
+		_gate_box(exit_door, "IronReinforcement", Vector3(5.15, 0.12, 0.48), Vector3(2.625, band_y, 0.24), Color(0.10, 0.11, 0.12))
+	# The frame and its two posts remain in place when the barrier rises.
+	for side in [-1, 1]:
+		var post := StaticBody3D.new()
+		post.name = "GatePost"
+		post.position = Vector3(float(side) * 2.69, ground_y + 1.63, EXIT_GATE_Z)
+		root.add_child(post)
+		var post_collision := CollisionShape3D.new()
+		var post_shape := BoxShape3D.new()
+		post_shape.size = Vector3(0.46, 3.24, 0.7)
+		post_collision.shape = post_shape
+		post.add_child(post_collision)
+		_gate_box(post, "PostWood", Vector3(0.46, 3.24, 0.7), Vector3.ZERO, old_wood)
+		# Guide rail above the doorway makes the rising gate readable.
+		_gate_box(root, "GateVerticalGuide", Vector3(0.12, 5.85, 0.19), Vector3(float(side) * 2.44, ground_y + 2.93, EXIT_GATE_Z + 0.31), Color(0.13, 0.13, 0.15))
+		# Real animated flame with cage, not a cube or static glowing sphere.
+		var torch := TORCH.new()
+		torch.name = "BurningTorch"
+		torch.position = Vector3(0.0, 1.55, 0.40)
+		post.add_child(torch)
+	_gate_box(root, "GateArch", Vector3(5.8, 0.30, 0.75),
+		Vector3(0, ground_y + 3.20, EXIT_GATE_Z), old_wood)
+	_gate_box(root, "FrostedArchEdge", Vector3(2.40, 0.10, 0.17),
+		Vector3(0, ground_y + 3.23, EXIT_GATE_Z + 0.42), frost)
+	exit_sign = Label3D.new()
+	exit_sign.name = "ExitDirectionSign"
+	exit_sign.text = "SALIDA"
+	exit_sign.font_size = 44
+	exit_sign.pixel_size = 0.008
+	exit_sign.outline_size = 9
+	exit_sign.modulate = Color(0.56, 0.63, 0.68)
+	exit_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	exit_sign.position = Vector3(0, ground_y + 3.54, EXIT_GATE_Z + 0.22)
+	root.add_child(exit_sign)
+	_build_chain_mechanism(root, ground_y)
+
+func _set_exit_gate_open(open_gate: bool, animate: bool) -> void:
+	if not is_instance_valid(exit_door):
+		return
+	if is_instance_valid(exit_door_tween):
+		exit_door_tween.kill()
+	exit_gate_open = open_gate
+	if is_instance_valid(exit_sign):
+		exit_sign.text = "SALIDA"
+	# Raising the panel, not rotating it. Keep the collision until fully lifted.
+	exit_door.rotation = Vector3.ZERO
+	if open_gate:
+		var raised_y: float = exit_door_closed.y + GATE_LIFT_HEIGHT
+		if animate:
+			exit_door_tween = create_tween()
+			exit_door_tween.tween_property(exit_door, "position:y", raised_y + 0.08, 0.20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			exit_door_tween.tween_property(exit_door, "position:y", raised_y, 0.13).set_trans(Tween.TRANS_SINE)
+			exit_door_tween.tween_callback(func() -> void:
+				exit_door.set_deferred("collision_layer", 0)
+				exit_door.set_deferred("collision_mask", 0)
+			)
+		else:
+			exit_door.position = exit_door_closed + Vector3.UP * GATE_LIFT_HEIGHT
+			exit_door.set_deferred("collision_layer", 0)
+			exit_door.set_deferred("collision_mask", 0)
+	else:
+		exit_door.position = exit_door_closed
+		exit_door.set_deferred("collision_layer", 1)
+		exit_door.set_deferred("collision_mask", 1)
+
+# The elf laughs from its actual location while actively chasing the player.
+# Irregular pauses and subtle pitch changes prevent a robotic repeating loop.
+func _build_chain_mechanism(root: Node3D, ground_y: float) -> void:
+	chain_visual = Node3D.new()
+	chain_visual.name = "GateChainMechanism"
+	chain_visual.position = Vector3(CHAIN_POSITION.x, ground_y + 0.05, CHAIN_POSITION.z)
+	root.add_child(chain_visual)
+	# Steel pulley wheel and wall-mounted chain guide.
+	_gate_box(chain_visual, "PulleySupport", Vector3(0.52, 0.27, 0.43), Vector3(0, 1.83, -0.12), Color(0.15, 0.15, 0.17))
+	var pulley := MeshInstance3D.new()
+	pulley.name = "PulleyWheel"
+	var wheel := CylinderMesh.new()
+	wheel.top_radius = 0.25
+	wheel.bottom_radius = 0.25
+	wheel.height = 0.12
+	pulley.mesh = wheel
+	pulley.rotation.x = PI * 0.5
+	pulley.position.y = 1.79
+	pulley.material_override = _gate_material(Color(0.27, 0.28, 0.30))
+	chain_visual.add_child(pulley)
+	chain_handle = Node3D.new()
+	chain_handle.name = "PullableChain"
+	chain_visual.add_child(chain_handle)
+	var steel := _gate_material(Color(0.45, 0.47, 0.49))
+	for i in range(8):
+		var link := MeshInstance3D.new()
+		link.name = "IronLink%02d" % i
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.065
+		torus.outer_radius = 0.098
+		link.mesh = torus
+		link.material_override = steel
+		link.rotation.x = PI * 0.5 if i % 2 == 0 else 0.0
+		link.position = Vector3(0, 1.54 - i * 0.16, 0)
+		link.scale = Vector3(1.0, 1.45, 1.0)
+		chain_handle.add_child(link)
+	_gate_box(chain_handle, "GripHandle", Vector3(0.39, 0.10, 0.12), Vector3(0, 0.24, 0), Color(0.35, 0.28, 0.23))
+
+func _prepare_chain_sfx() -> void:
+	chain_sfx = AudioStreamPlayer.new()
+	chain_sfx.name = "GateChainClank"
+	chain_sfx.stream = CHAINS
+	chain_sfx.volume_db = -6.0
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		chain_sfx.bus = &"SFX"
+	add_child(chain_sfx)
+
+func _prepare_pursuer_laugh() -> void:
+	pursuer_laugh = AudioStreamPlayer3D.new()
+	pursuer_laugh.name = "ChaseLaugh"
+	pursuer_laugh.stream = REVEAL
+	pursuer_laugh.position = Vector3(0, 0.95, 0)
+	pursuer_laugh.volume_db = 3.0
+	pursuer_laugh.unit_size = 5.0
+	pursuer_laugh.max_distance = 42.0
+	pursuer_laugh.attenuation_filter_cutoff_hz = 4200.0
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		pursuer_laugh.bus = &"SFX"
+	pursuer.add_child(pursuer_laugh)
+
+func _update_pursuer_laugh(delta: float) -> void:
+	if stage != Stage.CHASE or not is_instance_valid(pursuer_laugh):
+		return
+	next_laugh_in -= delta
+	if next_laugh_in > 0.0 or pursuer_laugh.playing:
+		return
+	pursuer_laugh.pitch_scale = randf_range(0.90, 1.13)
+	pursuer_laugh.play()
+	next_laugh_in = randf_range(8.0, 11.0)
+
+func _stop_pursuer_laugh() -> void:
+	if is_instance_valid(pursuer_laugh):
+		pursuer_laugh.stop()
+	next_laugh_in = 0.0
+
+# -- Original Christmas chase cue, played only during the pursuit. --
+func _prepare_chase_music() -> void:
+	chase_music = AudioStreamPlayer.new()
+	chase_music.name = "Level03Music"
+	add_child(chase_music)
+	var source := CHASE_MUSIC.duplicate() as AudioStreamOggVorbis
+	source.loop = true
+	source.loop_offset = 0.0
+	chase_music.stream = source
+	var config := ConfigFile.new()
+	var music_level: float = 0.8
+	if config.load(MUSIC_SETTINGS_PATH) == OK:
+		music_level = clampf(float(config.get_value("menu", "music", 0.8)), 0.0, 1.0)
+	var bus_index := AudioServer.get_bus_index(&"Music")
+	if bus_index >= 0:
+		chase_music.bus = &"Music"
+		AudioServer.set_bus_volume_db(bus_index, linear_to_db(maxf(music_level, 0.001)))
+		music_target_db = -2.0 if music_level > 0 else -80.0
+	else:
+		chase_music.bus = &"Master"
+		music_target_db = -2.0 + linear_to_db(maxf(music_level, 0.001)) if music_level > 0 else -80.0
+	chase_music.volume_db = -80.0
+	if music_level <= 0.0:
+		push_warning("Level 3: music slider is muted (0). Raise it in Settings.")
+	else:
+		print("Level 3: chase audio loaded, music setting=", music_level, ", bus=", chase_music.bus)
+
+# No music before Stage.CHASE: only footsteps, effects and world ambience.
+func _start_chase_music() -> void:
+	if not is_instance_valid(chase_music) or music_target_db <= -79.0:
+		return
+	if is_instance_valid(music_tween):
+		music_tween.kill()
+	chase_music.stop()
+	var chase := CHASE_MUSIC.duplicate() as AudioStreamOggVorbis
+	chase.loop = true
+	chase_music.stream = chase
+	chase_music.volume_db = music_target_db - 2.0
+	chase_music.play()
+	chase_music.pitch_scale = 1.0
+	chase_elapsed = 0.0
+	music_tween = create_tween()
+	music_tween.tween_property(chase_music, "volume_db", music_target_db, 0.18)
+
+func _stop_chase_music(seconds: float = 0.40) -> void:
+	_stop_pursuer_laugh()
+	if not is_instance_valid(chase_music):
+		return
+	if is_instance_valid(music_tween):
+		music_tween.kill()
+	if not chase_music.playing:
+		return
+	if seconds <= 0.0:
+		chase_music.stop()
+		chase_music.volume_db = -80.0
+		return
+	music_tween = create_tween()
+	music_tween.tween_property(chase_music, "volume_db", -80.0, seconds)
+	music_tween.tween_callback(chase_music.stop)
 
 func _play_cue(stream: AudioStream, volume: float) -> void:
 	cue.stream = stream

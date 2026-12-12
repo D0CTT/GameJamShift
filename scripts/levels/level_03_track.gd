@@ -3,10 +3,11 @@ extends Node3D
 const DESTRUCTIBLE = preload("res://scripts/components/destructible.gd")
 const PINE = preload("res://scenes/art/level_01/snow_pine.tscn")
 const ROCK = preload("res://scenes/art/level_01/snow_rock.tscn")
+const TORCH = preload("res://scripts/components/level03_torch.gd")
 const RIDGE_WIDTH := 5.6
 const TRAIL: Array[Vector2] = [
 	Vector2(5.0, -3.0), Vector2(-3.0, -13.0), Vector2(-14.18, -28.0),
-	Vector2(-29.28, -41.0), Vector2(-42.25, -52.0), Vector2(-52.0, -61.0),
+	Vector2(-29.28, -41.0), Vector2(-42.25, -52.0), Vector2(-52.0, -64.0),
 ]
 const GAPS: Array[Vector2] = [
 	Vector2(-13.0, -14.18), Vector2(-28.0, -29.28), Vector2(-41.0, -42.25),
@@ -38,6 +39,10 @@ func _ready() -> void:
 		var bridge := _slope_box(Vector2(gap.x + 0.18, gap.y - 0.18), 1.72, 1.24, 0.10, 0.03, wood)
 		return_bridges.append(bridge)
 	_set_details(rock, wood, amber, cyan)
+	# Background continuation: beyond the gameplay transition the old trail ended
+	# at z=-64, leaving a visible void when looking through the open gate.
+	# This landscape is deliberately NOT another objective or a new barrier.
+	_build_exit_horizon(snow, rock)
 	for i in range(SNOWMEN.size()):
 		_build_snowman(i, SNOWMEN[i], snow, rock, wood)
 	set_descent(false)
@@ -88,12 +93,67 @@ func _set_details(rock: Material, wood: Material, amber: Material, cyan: Materia
 		_mesh(log, trunk, wood, Vector3.ZERO).rotation.z = PI * 0.5
 	_beacon(Vector3(-2.1, 0, 0.0), wood, amber)
 	_beacon(Vector3(-2.1, trail_height(-54.5), -54.5), wood, amber)
-	_beacon(Vector3(-1.5, trail_height(-58.5), -58.5), wood, cyan)
-	_beacon(Vector3(1.5, trail_height(-58.5), -58.5), wood, cyan)
-	var low_gate := _box_body(Vector3(0, 0.9, 4.8), Vector3(RIDGE_WIDTH, 1.8, 0.24))
-	var high_gate := _box_body(Vector3(0, trail_height(-60.5) + 0.9, -60.5), Vector3(RIDGE_WIDTH, 1.8, 0.24))
-	_box_mesh(low_gate, Vector3(RIDGE_WIDTH, 1.8, 0.24), wood)
-	_box_mesh(high_gate, Vector3(RIDGE_WIDTH, 1.8, 0.24), rock)
+	# Final snowy passage: preserve an open center aisle behind the chain gate.
+	# Low-poly rocks and pines give the view depth instead of a featureless void.
+	for z in [-56.0, -59.0, -62.0]:
+		for side in [-1, 1]:
+			var side_x: float = float(side) * (4.65 if z != -59.0 else 5.3)
+			var stone := ROCK.instantiate() as Node3D
+			stone.name = "PassageRock"
+			stone.position = Vector3(side_x, trail_height(z) - 0.8, z)
+			stone.scale = Vector3(2.6, 2.5, 2.6)
+			add_child(stone)
+	for side in [-1, 1]:
+		var pine := PINE.instantiate() as Node3D
+		pine.name = "ExitPine"
+		pine.position = Vector3(float(side) * 7.2, trail_height(-62.0) - 0.45, -62.0)
+		pine.scale = Vector3.ONE * 1.45
+		add_child(pine)
+	# A final pair of the same animated torches, framing the approach.
+	for side in [-1, 1]:
+		_beacon(Vector3(float(side) * 2.2, trail_height(-61.8), -61.8), wood, amber)
+	# No wall here: this is the same open cabin rear doorway from Level 2.
+
+# Visible continuation behind the exit gate. The actual level change still happens
+# near z=-60.55; these segments stop the player looking into empty sky.
+func _build_exit_horizon(snow: Material, rock: Material) -> void:
+	# Walkable snow, same width/height as the mountain track. No gap at z=-64.
+	_slope_box(Vector2(-64.0, -89.0), 0.0, RIDGE_WIDTH, 0.55, 0.0, snow)
+	_slope_box(Vector2(-89.0, -114.0), 0.0, RIDGE_WIDTH + 1.1, 0.55, 0.0, snow)
+	for section in [Vector2(-64.0, -89.0), Vector2(-89.0, -114.0)]:
+		for side in [-1, 1]:
+			_slope_box(section, float(side) * 2.8, 0.3, 0.9, 0.8, rock)
+	# Irregular rocky embankments outside the walkable strip, leading toward
+	# taller mountain silhouettes in the distance. Do not block the central aisle.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3403
+	for i in range(24):
+		var z: float = -65.0 - float(i) * 2.6
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var x: float = side * rng.randf_range(5.2, 9.5)
+		var outcrop := ROCK.instantiate() as Node3D
+		outcrop.name = "ExitMountainRock"
+		outcrop.position = Vector3(x, trail_height(z) - 0.65, z)
+		outcrop.scale = Vector3(rng.randf_range(2.8, 5.2), rng.randf_range(3.0, 5.2), rng.randf_range(3.0, 5.3))
+		add_child(outcrop)
+	for i in range(14):
+		var z: float = -67.0 - float(i) * 3.1
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var pine := PINE.instantiate() as Node3D
+		pine.name = "DistantExitPine"
+		pine.position = Vector3(side * rng.randf_range(6.6, 12.0), trail_height(z) - 0.5, z)
+		pine.scale = Vector3.ONE * rng.randf_range(1.3, 2.5)
+		add_child(pine)
+	# Far mountains make the end of the vista read as terrain, not a cut-off.
+	# Pure visuals: the player never needs to collide with this scenery.
+	for i in range(7):
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var mountain := CylinderMesh.new()
+		mountain.top_radius = 0.25
+		mountain.bottom_radius = rng.randf_range(9.0, 14.0)
+		mountain.height = rng.randf_range(20.0, 34.0)
+		mountain.radial_segments = 5
+		_mesh(self, mountain, rock, Vector3(side * rng.randf_range(11.0, 29.0), 0.0, -101.0 - float(i) * 5.0))
 
 func _build_snowman(index: int, spot: Vector2, snow: Material, coal: Material, wood: Material) -> void:
 	var body := DESTRUCTIBLE.new()
@@ -126,16 +186,14 @@ func _build_snowman(index: int, spot: Vector2, snow: Material, coal: Material, w
 	add_child(body)
 	snowmen.append(body)
 
-func _beacon(base: Vector3, wood: Material, glow: Material) -> void:
-	var post := _box_mesh(self, Vector3(0.085, 0.72, 0.085), wood)
-	post.position = base + Vector3.UP * 0.36
-	var bulb := _box_mesh(self, Vector3(0.14, 0.16, 0.14), glow)
-	bulb.position = base + Vector3.UP * 0.76
-	var light := OmniLight3D.new()
-	light.light_color = (glow as StandardMaterial3D).albedo_color
-	light.light_energy = 0.4
-	light.omni_range = 2.5
-	bulb.add_child(light)
+# Fully modelled cage-and-flame torch reused everywhere on the mountain path.
+func _beacon(base: Vector3, wood: Material, _glow: Material) -> void:
+	var post := _box_mesh(self, Vector3(0.13, 1.05, 0.13), wood)
+	post.position = base + Vector3.UP * 0.525
+	var torch := TORCH.new()
+	torch.name = "TrailFlameTorch"
+	torch.position = base + Vector3.UP * 1.02
+	add_child(torch)
 
 func _slope_box(limits: Vector2, x: float, width: float, depth: float, offset: float, material: Material) -> StaticBody3D:
 	var rise := trail_height(limits.y) - trail_height(limits.x)

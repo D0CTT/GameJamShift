@@ -554,7 +554,9 @@ func prepare_travel_arrival() -> void:
 		$Level.set("completed", true)
 		$Level.set("event_started", true)
 		$Level.set("event_finished", true)
-		player.global_position = Vector3(0.0, 0.05, -25.0)
+		# Salida del nivel 2 a la misma distancia del portón de entrada.
+		# En el nivel 1 la puerta está en z=-35.05; en el 2 en z=-3.75.
+		player.global_position = Vector3(0.0, 0.05, -32.0)
 		player.rotation.y = PI
 	else:
 		player.global_position = Vector3(0.0, 0.05, 3.0)
