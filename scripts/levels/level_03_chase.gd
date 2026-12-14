@@ -73,6 +73,10 @@ var chain_prompt_progress: ProgressBar
 var chain_prompt_count: Label
 var chain_prompt_tween: Tween
 var exit_sealing: bool = false
+# Susto al mirar hacia atrás durante la persecución (el resto de etapas es seguro).
+var look_back_face: Node3D
+var look_back_flash: ColorRect
+var screamer_video: VideoStreamPlayer
 
 func _ready() -> void:
 	GameState.current_level = 3
@@ -94,6 +98,7 @@ func _ready() -> void:
 	_prepare_pursuer_laugh()
 	_prepare_chain_sfx()
 	_build_chain_prompt()
+	_build_screamer_video()
 	# The exit is closed during the chase and open on the return trip.
 	prepare_travel_arrival()
 
@@ -183,6 +188,10 @@ func _physics_process(delta: float) -> void:
 			if p.z <= -4.1:
 				_reveal_shadow()
 		Stage.CHASE:
+			# Si gira la cámara para mirar al duende, la derrota es inmediata.
+			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and bool(player.get("controls_enabled")) and _is_looking_back():
+				_look_back_screamer()
+				return
 			if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 				_advance_pursuer(delta)
 			var chain_near := _near_chain()
@@ -405,7 +414,34 @@ func _seal_gate_and_enter_summit() -> void:
 	if is_inside_tree():
 		_travel(4, SUMMIT)
 
+# Video original en Ogg Theora: Godot 4 lo reproduce con su propia pista Vorbis.
+# Se muestra encima del HUD, sin elementos adicionales ni fondo del escenario.
+func _build_screamer_video() -> void:
+	screamer_video = VideoStreamPlayer.new()
+	screamer_video.name = "ElfVideoScreamer"
+	screamer_video.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screamer_video.expand = true
+	screamer_video.autoplay = false
+	screamer_video.loop = false
+	screamer_video.volume_db = -3.0
+	if AudioServer.get_bus_index(&"SFX") >= 0:
+		screamer_video.bus = &"SFX"
+	screamer_video.stream = load("res://assets/video/elf_screamer.ogv") as VideoStream
+	$Overlay.add_child(screamer_video)
+	screamer_video.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screamer_video.hide()
+
+
 func _reset_chase() -> void:
+	if is_instance_valid(screamer_video):
+		screamer_video.stop()
+		screamer_video.hide()
+	if is_instance_valid(look_back_face):
+		look_back_face.queue_free()
+	if is_instance_valid(look_back_flash):
+		look_back_flash.queue_free()
+	look_back_face = null
+	look_back_flash = null
 	exit_sealing = false
 	if is_instance_valid(chain_sfx):
 		chain_sfx.stop()
@@ -488,7 +524,66 @@ func _advance_pursuer(delta: float) -> void:
 	if p.distance_to(pursuer.position) < 1.25 or (p.z <= SHELF_Z and pursuer.position.z <= PURSUER_GATE_Z + 0.12):
 		_lose(true)
 
+# El camino de la persecución avanza hacia -Z. Detectamos la dirección horizontal
+# de la CÁMARA, no solo el cuerpo; también funciona al girar con el ratón.
+func _is_looking_back() -> bool:
+	var view_forward: Vector3 = -camera.global_transform.basis.z
+	var planar := Vector3(view_forward.x, 0.0, view_forward.z)
+	if planar.length_squared() < 0.001:
+		return false
+	return planar.normalized().dot(Vector3.FORWARD) < -0.50
+
+
+# Muerte instantánea en términos jugables: se inmoviliza y termina la persecución
+# en el mismo frame, mostrando brevemente el rostro real del elfo antes del retry.
+func _look_back_screamer() -> void:
+	_play_video_screamer(true)
+
+
+# El mismo susto de video se usa tanto al mirar atrás como al ser alcanzado.
+# La muerte es inmediata: el jugador deja de controlar al personaje en el
+# mismo frame en que se activa el screamer. Tras el video aparece R/Reintentar.
+func _play_video_screamer(looked_back: bool) -> void:
+	if stage == Stage.DEFEAT or stage == Stage.DESCENT:
+		return
+	stage = Stage.DEFEAT
+	retry_available = false
+	player.call("set_controls_enabled", false)
+	player.velocity = Vector3.ZERO
+	_update_chain_prompt(false)
+	if is_instance_valid(chain_sfx):
+		chain_sfx.stop()
+	if is_instance_valid(pursuer_laugh):
+		pursuer_laugh.stop()
+	_stop_chase_music(0.0)
+	steps.stop()
+	hint.text = ""
+	result.hide()
+	if is_instance_valid(screamer_video) and screamer_video.stream != null:
+		screamer_video.show()
+		screamer_video.play()
+	else:
+		# Si falta el OGV, sigue siendo posible volver a intentar.
+		_play_cue(REVEAL, -7.0)
+	await get_tree().create_timer(1.65, false).timeout
+	if not is_inside_tree() or stage != Stage.DEFEAT:
+		return
+	if is_instance_valid(screamer_video):
+		screamer_video.stop()
+		screamer_video.hide()
+	var spanish: bool = LanguageManager.current_locale == "es"
+	if looked_back:
+		result_message.text = "Miraste atrás. El elfo te atrapó.\n\nR · Reintentar" if spanish else "You looked back. The elf caught you.\n\nR · Try again"
+	else:
+		result_message.text = "El elfo te atrapó.\n\nR · Reintentar" if spanish else "The elf caught you.\n\nR · Try again"
+	result.show()
+	retry_available = true
+
+
 func _lose(caught: bool) -> void:
+	if caught:
+		_play_video_screamer(false)
+		return
 	if is_instance_valid(chain_sfx):
 		chain_sfx.stop()
 	stage = Stage.DEFEAT
@@ -497,18 +592,8 @@ func _lose(caught: bool) -> void:
 	player.call("set_controls_enabled", false)
 	hint.text = ""
 	steps.stop()
-	if caught:
-		pursuer.set_revealed(true)
-		pursuer.set_pose(0.0)
-		var toward_player := pursuer.position.direction_to(Vector3(player.position.x, pursuer.position.y, player.position.z))
-		if not toward_player.is_zero_approx():
-			pursuer.rotation.y = atan2(-toward_player.x, -toward_player.z)
-		await _aim_at(pursuer.position + Vector3.UP * 0.7, 0.34).finished
-		_play_cue(REVEAL, -16.0)
-		hint.text = "Everything is fine."
-		await get_tree().create_timer(1.35, false).timeout
-	hint.text = ""
-	result_message.text = "Caught by the elf.\n\nR · Try again" if caught else "You fell into the ravine.\n\nR · Try again"
+	var spanish: bool = LanguageManager.current_locale == "es"
+	result_message.text = "Caíste por el barranco.\n\nR · Reintentar" if spanish else "You fell into the ravine.\n\nR · Try again"
 	result.show()
 	retry_available = true
 
