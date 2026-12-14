@@ -4,6 +4,7 @@ const DESTRUCTIBLE = preload("res://scripts/components/destructible.gd")
 const PINE = preload("res://scenes/art/level_01/snow_pine.tscn")
 const ROCK = preload("res://scenes/art/level_01/snow_rock.tscn")
 const TORCH = preload("res://scripts/components/level03_torch.gd")
+const CABIN_SEAM = preload("res://scripts/components/cabin_mountain_seam.gd")
 const RIDGE_WIDTH := 5.6
 const TRAIL: Array[Vector2] = [
 	Vector2(5.0, -3.0), Vector2(-3.0, -13.0), Vector2(-14.18, -28.0),
@@ -39,6 +40,7 @@ func _ready() -> void:
 		var bridge := _slope_box(Vector2(gap.x + 0.18, gap.y - 0.18), 1.72, 1.24, 0.10, 0.03, wood)
 		return_bridges.append(bridge)
 	_set_details(rock, wood, amber, cyan)
+	CABIN_SEAM.attach(self, 0.0)
 	# Background continuation: beyond the gameplay transition the old trail ended
 	# at z=-64, leaving a visible void when looking through the open gate.
 	# This landscape is deliberately NOT another objective or a new barrier.
@@ -58,6 +60,10 @@ func _set_details(rock: Material, wood: Material, amber: Material, cyan: Materia
 	for i in range(32):
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var z := 5.0 - float(i) * 2.06
+		# The shared entrance takes over the near-cabin tree positions.
+		# Otherwise Level 3 has trees crossing the cabin shell at z > 3.8.
+		if z > -8.0:
+			continue
 		var pine := PINE.instantiate() as Node3D
 		pine.position = Vector3(side * rng.randf_range(3.1, 5.0), trail_height(z) - 0.7, z)
 		pine.rotation.y = rng.randf_range(0.0, TAU)
@@ -91,7 +97,7 @@ func _set_details(rock: Material, wood: Material, amber: Material, cyan: Materia
 		trunk.height = 2.32
 		trunk.radial_segments = 7
 		_mesh(log, trunk, wood, Vector3.ZERO).rotation.z = PI * 0.5
-	_beacon(Vector3(-2.1, 0, 0.0), wood, amber)
+	# First torch is placed by CABIN_SEAM on both sides of the transition.
 	_beacon(Vector3(-2.1, trail_height(-54.5), -54.5), wood, amber)
 	# Final snowy passage: preserve an open center aisle behind the chain gate.
 	# Low-poly rocks and pines give the view depth instead of a featureless void.
@@ -112,7 +118,9 @@ func _set_details(rock: Material, wood: Material, amber: Material, cyan: Materia
 	# A final pair of the same animated torches, framing the approach.
 	for side in [-1, 1]:
 		_beacon(Vector3(float(side) * 2.2, trail_height(-61.8), -61.8), wood, amber)
-	# No wall here: this is the same open cabin rear doorway from Level 2.
+	# Quitar el cierre antiguo en z=+4.8: atravesaba completamente
+	# la entrada de la cabaña que ahora es compartida con el nivel 2.
+	# La puerta real abierta está en z=+3.8.
 
 # Visible continuation behind the exit gate. The actual level change still happens
 # near z=-60.55; these segments stop the player looking into empty sky.

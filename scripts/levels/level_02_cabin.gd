@@ -7,10 +7,17 @@ extends Node3D
 
 const LEVEL_01 := "res://scenes/levels/level_01/level_01_intro.tscn"
 const LEVEL_03 := "res://scenes/levels/level_03/level_03_chase.tscn"
+# La transición ocurre al CRUZAR la puerta trasera (z=-16.2),
+# no dos metros después, donde antes se veía un corte del escenario.
+const REAR_EXIT_CROSS_Z := -17.05
+const REAR_EXIT_HALF_WIDTH := 1.30
 const ART := preload("res://scripts/levels/level_02_art.gd")
 const REAR_PINE := preload("res://scenes/art/level_01/snow_pine.tscn")
+const REAR_TRACK_PREVIEW := preload("res://scripts/levels/level_03_track.gd")
+const LEVEL01_ART := preload("res://scenes/art/level_01/level_01_art.tscn")
 const REAR_ROCK := preload("res://scenes/art/level_01/snow_rock.tscn")
 const FRONT_FOREST_SHADE := preload("res://shaders/cabin_forest_transition.gdshader")
+const CABIN_SEAM := preload("res://scripts/components/cabin_mountain_seam.gd")
 const RETRO := preload("res://scenes/components/retro_effects.tscn")
 const BELL := preload("res://assets/audio/placement_bell.wav")
 const SUCCESS := preload("res://assets/audio/christmas_complete.wav")
@@ -118,10 +125,10 @@ func _physics_process(_delta: float) -> void:
 		# Entering the back room registers the discovery, even if E is not pressed.
 		if _flag("inside_open") and not _flag("evidence") and player.global_position.z < -12.65:
 			_inspect_evidence()
-		# Do not teleport on E: walk through the *open* rear doorway first.
-		# The rear door is at z=-16.2; Level 3 reproduces it at z=+3.8.
-		# z=-18.2 here therefore maps to z=+1.8 in the next scene.
-		if back_door_open and _flag("evidence") and player.global_position.z <= -18.2 and absf(player.global_position.x) < 1.65:
+		# La puerta trasera está en z=-16.2. Al caminar 0.85 m más
+		# cruzamos la escena (no al pulsar E). En el nivel 3 el mismo
+		# punto es z=+2.95, pues su cabaña está desplazada +20 m.
+		if back_door_open and _flag("rear_open") and _flag("evidence") and player.global_position.z <= REAR_EXIT_CROSS_Z and absf(player.global_position.x) <= REAR_EXIT_HALF_WIDTH:
 			leaving = true
 			LevelManager.travel_between.call_deferred(3, LEVEL_03)
 			return
@@ -206,14 +213,44 @@ func _place_lights() -> void:
 		_tip("The cabin lights came on. Now find and hang the three stockings.")
 		_update_hud()
 
+# La llave NO aparece al recoger la corona. Se desprende al colgarla.
 func _reveal_key() -> void:
-	if _flag("wreath_taken"):
+	if not _flag("wreath_placed") or _flag("wreath_taken"):
+		return
+	var key := art.key_item
+	if not is_instance_valid(key):
 		return
 	_set_flag("wreath_taken")
-	art.key_item.show()
-	art.key_item.set_deferred("collision_layer", 1)
-	art.key_item.set_deferred("collision_mask", 1)
-	_tip("A key was hidden under the wreath.")
+	# Desactivar la interacción durante la caída: el jugador no puede cogerla
+	# del aire ni hacer que el objeto bloquee el camino.
+	key.collision_layer = 0
+	key.collision_mask = 0
+	key.position = Vector3(0.38, 1.53, -3.10)
+	key.rotation_degrees = Vector3(-12.0, 0.0, -32.0)
+	key.show()
+	_animate_key_drop(key)
+
+
+func _animate_key_drop(key: StaticBody3D) -> void:
+	# La llave sale de la corona, cae frente a la puerta y rebota suavemente.
+	var fall := create_tween().set_parallel(true)
+	fall.tween_property(key, "position", Vector3(0.36, 0.12, -2.82), 0.56).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_property(key, "rotation_degrees", Vector3(0.0, 0.0, 22.0), 0.56)
+	await fall.finished
+	if not is_instance_valid(key) or GameState.phase != GameState.Phase.ASCENT:
+		return
+	_play(KNOCK)
+	var bounce := create_tween()
+	bounce.tween_property(key, "position:y", 0.23, 0.10).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	bounce.tween_property(key, "position:y", 0.12, 0.13).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await bounce.finished
+	if not is_instance_valid(key):
+		return
+	key.rotation_degrees = Vector3.ZERO
+	# La llave vuelve a ser un objeto normal, recogible con E.
+	key.set_deferred("collision_layer", 1)
+	key.set_deferred("collision_mask", 1)
+	_tip("The key fell from the wreath. Pick it up and unlock the door.")
 
 func _place_wreath() -> void:
 	if _flag("wreath_placed"):
@@ -235,8 +272,8 @@ func _place_wreath() -> void:
 		art.show_mounted_wreath()
 		_set_flag("wreath_placed")
 		_play(BELL)
-		_play(KNOCK)
-		_tip("The wreath fits. Now use the key to open the front door.")
+		_reveal_key()
+		_tip("The wreath is in place. Something fell from it...")
 		_update_hud()
 
 func _open_front_door() -> void:
@@ -340,112 +377,144 @@ func _open_rear_door() -> void:
 	back_door_open = true
 	_set_flag("rear_open")
 	_swing_door(art.back_door, 1.58)
+	_unblock_rear_exit()
 	_play(BELL)
 	_tip("Head through the rear door.")
 	_update_hud()
-	# The level changes only after physically crossing the doorway.
+	# La escena cambia al cruzar el umbral, no al pulsar E.
+
+
+func _unblock_rear_exit() -> void:
+	# El bosque original tenía un muro invisible 4 m detrás de la puerta.
+	# No debe interceptar el camino abierto hacia la montaña.
+	var barrier := art.get_node_or_null("Forest/InvisibleRearBarrier") as StaticBody3D
+	if barrier != null:
+		barrier.set_deferred("collision_layer", 0)
+		barrier.set_deferred("collision_mask", 0)
 
 # Level 2 previously ended in fog beyond its rear forest boundary. Give the
 # open doorway a snowy road and mountain silhouettes consistent with Level 3.
 # These are distant visuals; the actual seam is traversed before the barrier.
 func _build_rear_mountain_view() -> void:
-	var group := Node3D.new()
-	group.name = "RearMountainContinuation"
-	add_child(group)
-	var ice := StandardMaterial3D.new()
-	ice.albedo_color = Color(0.74, 0.83, 0.93)
-	ice.roughness = 0.9
-	var path := MeshInstance3D.new()
-	path.name = "SnowyTrailBeyondCabin"
-	var slab := BoxMesh.new()
-	slab.size = Vector3(5.6, 0.24, 10.0)
-	path.mesh = slab
-	path.material_override = ice
-	path.position = Vector3(0, 0.12, -26.0)
-	path.rotation.x = 0.048
-	group.add_child(path)
-	for side in [-1, 1]:
-		for i in range(4):
-			var side_sign: float = float(side)
-			var distance: float = float(i)
-			var pine_node := REAR_PINE.instantiate() as Node3D
-			pine_node.name = "RearMountainPine"
-			pine_node.position = Vector3(side_sign * (4.1 + 0.5 * float(i % 2)), 0.15 + distance * 0.09, -23.2 - distance * 2.7)
-			pine_node.scale = Vector3.ONE * (1.1 + distance * 0.17)
-			group.add_child(pine_node)
-			var rock_node := REAR_ROCK.instantiate() as Node3D
-			rock_node.name = "RearMountainRock"
-			rock_node.position = Vector3(side_sign * (6.2 + 0.8 * float(i % 2)), -0.65, -23.4 - distance * 2.7)
-			rock_node.scale = Vector3(3.1, 3.0 + distance * 0.3, 3.5)
-			group.add_child(rock_node)
+	# El bosque anterior de nivel 2 terminaba en una fila de 12 pinos
+	# (RearTree) que NO existían al entrar al nivel 3. Algunos incluso
+	# atravesaban el eje del sendero. Esconderlos, junto con la fila de
+	# ForestTree de esta salida, evita el salto de geometría.
+	var forest := art.get_node_or_null("Forest") as Node3D
+	if forest != null:
+		var old_back_path := forest.get_node_or_null("BackPath") as Node3D
+		if old_back_path != null:
+			old_back_path.hide() # La montaña dibuja ahora el suelo idéntico.
+		for child in forest.get_children():
+			if not (child is Node3D):
+				continue
+			var piece := child as Node3D
+			var label := String(piece.name)
+			if label.begins_with("RearTree"):
+				piece.hide()
+			elif label.begins_with("ForestTree_") and piece.position.z < -13.5:
+				piece.hide()
+			elif label.begins_with("SnowRock") and piece.position.z < -13.5:
+				piece.hide()
 
-# El exterior de la cabaña es el extremo opuesto del mismo bosque oscuro
-# del nivel 1. Antes el suelo y los pinos eran demasiado claros al regresar.
-# Los objetos extra son decorativos: no alteran las colisiones ni el trigger.
-# Continuity fix: level 1 has a narrow, dark pine corridor. The old level 2
-# 'continuation' started beyond the z=9.3 barrier, so the player could not see
-# the actual transition. Make it visible already from the cabin porch at z=7.3.
-# These pines, stones and ground are VISUAL ONLY: no new collisions or triggers.
+	# No recreamos la montaña con cajas sueltas: reutilizamos EXACTAMENTE
+	# el terreno, los bordes, los pinos, las rocas y las antorchas reales
+	# del nivel 3, desplazados 20 m en Z. Es SOLO una vista previa: su
+	# colisión queda apagada para no alterar las misiones del nivel 2.
+	var preview := REAR_TRACK_PREVIEW.new() as Node3D
+	preview.name = "RearLevel03View"
+	preview.position.z = -20.0
+	add_child(preview)
+	for node in preview.find_children("*", "CollisionObject3D", true, false):
+		var collider := node as CollisionObject3D
+		if collider != null:
+			collider.collision_layer = 0
+			collider.collision_mask = 0
+			if String(collider.name).begins_with("Snowman"):
+				collider.set_process(false)
+
+
+# Mantener la salida de la cabaña fiel al FINAL real del nivel 1.
+# Los dos exteriores usan el mismo origen, con desplazamiento +31.30 en Z.
+# No se deben sumar los pinos propios del bosque original de nivel 2:
+# provocaban árboles que desaparecían al volver al nivel 1.
 func _build_front_dark_forest() -> void:
 	var forest := art.get_node_or_null("Forest") as Node3D
-	if forest == null or forest.has_node("DarkForestContinuation"):
+	if forest == null or forest.has_node("Level01MatchingForest"):
 		return
+
+	# Ocultar toda la vegetación AJENA al nivel 1 en la zona delantera.
+	# EntranceTree no se ocultaba antes, aunque se veía al salir por la puerta.
+	for child in forest.get_children():
+		if not (child is Node3D):
+			continue
+		var obj := child as Node3D
+		var tree_name := String(obj.name)
+		if tree_name.begins_with("EntranceTree") or tree_name.begins_with("PathPine_"):
+			obj.hide()
+		elif tree_name.begins_with("ForestTree_") and obj.position.z > -3.75:
+			obj.hide()
+		elif tree_name.begins_with("SnowRock") and obj.position.z > -3.75:
+			obj.hide()
+
 	var corridor := Node3D.new()
-	corridor.name = "DarkForestContinuation"
+	corridor.name = "Level01MatchingForest"
 	forest.add_child(corridor)
 
-	# Overlap the original level-2 ground and go beyond its visible end. The
-	# route stays centered at x=0, just like the level-1 forest passage.
+	# El suelo del bosque de nivel 1 va de z=-40 a -6.
+	# En las coordenadas del nivel 2 equivale a -8.70 .. +25.30.
 	var snow := StandardMaterial3D.new()
-	snow.albedo_color = Color(0.59, 0.69, 0.80)
+	snow.albedo_color = Color(0.63, 0.73, 0.82)
 	snow.roughness = 1.0
 	var ground := MeshInstance3D.new()
-	ground.name = "DeepForestSnow"
+	ground.name = "ForestSnowExtension"
 	var ground_mesh := BoxMesh.new()
-	ground_mesh.size = Vector3(8.8, 0.16, 25.0)
+	ground_mesh.size = Vector3(12.0, 0.18, 34.0)
 	ground.mesh = ground_mesh
 	ground.material_override = snow
-	ground.position = Vector3(0.0, -0.085, 19.0)
+	ground.position = Vector3(0.0, -0.085, 8.30)
 	corridor.add_child(ground)
 
-	var trail := MeshInstance3D.new()
-	trail.name = "ContinuousDarkTrail"
-	var trail_mesh := BoxMesh.new()
-	trail_mesh.size = Vector3(2.7, 0.024, 24.0)
-	trail.mesh = trail_mesh
-	trail.material_override = snow
-	trail.position = Vector3(0.0, 0.018, 18.1)
-	corridor.add_child(trail)
-
-	# Two rows on each side, matching the tight tunnel of level 1. The first
-	# trees are BEFORE z=9.3 (visible in the exact screenshot the user sent).
+	# Copia exacta del orden de llamadas aleatorias del nivel 1.
+	# Los árboles exteriores están medio metro detrás de los interiores.
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 71103
+	rng.seed = 518
 	for i in range(13):
-		var distance: float = float(i)
-		var zz: float = 4.3 + distance * 1.75
 		for side in [-1, 1]:
-			var sign: float = float(side)
-			var inner := REAR_PINE.instantiate() as Node3D
-			inner.name = "DarkPassageInnerPine"
-			inner.position = Vector3(sign * rng.randf_range(2.42, 2.85), 0.0, zz)
-			inner.scale = Vector3.ONE * rng.randf_range(1.06, 1.34)
-			corridor.add_child(inner)
-			var outer := REAR_PINE.instantiate() as Node3D
-			outer.name = "DarkPassageOuterPine"
-			outer.position = Vector3(sign * rng.randf_range(4.10, 4.90), 0.0, zz + 0.85)
-			outer.scale = Vector3.ONE * rng.randf_range(1.36, 1.78)
-			corridor.add_child(outer)
-			if i >= 3 and i % 3 == 0:
-				var rock := REAR_ROCK.instantiate() as Node3D
-				rock.name = "DarkPassageSideRock"
-				rock.position = Vector3(sign * 5.25, -0.27, zz)
-				rock.scale = Vector3.ONE * rng.randf_range(1.15, 1.7)
-				corridor.add_child(rock)
+			var side_x: float = float(side)
+			var inner_x: float = side_x * rng.randf_range(2.15, 3.0)
+			var inner_height: float = rng.randf_range(2.4, 3.4)
+			_add_matching_front_pine(corridor, Vector3(inner_x, 0.0, 23.80 - float(i) * 1.7), inner_height)
+			var outer_x: float = side_x * rng.randf_range(4.0, 5.2)
+			var outer_height: float = rng.randf_range(2.8, 4.0)
+			_add_matching_front_pine(corridor, Vector3(outer_x, 0.0, 23.30 - float(i) * 1.7), outer_height)
 
-	# Shader affects original forest, front path, ground and the added trees.
-	# Cabin shell, indoor room and its lamps are deliberately left untouched.
+	# Además el nivel 1 tiene pinos grandes de fondo EDITABLES en Level01Art.
+	# Reutilizar sus nodos originales (posición, escala y rotación idénticas)
+	# evita inventar una segunda fila de pinos junto a la cabaña.
+	var original_art := LEVEL01_ART.instantiate() as Node3D
+	if original_art != null:
+		var pines := original_art.get_node_or_null("Pines") as Node3D
+		if pines != null:
+			original_art.remove_child(pines)
+			corridor.add_child(pines)
+			pines.position = pines.position + Vector3(0.0, 0.0, 31.30)
+			for pine in pines.get_children():
+				if pine is Node3D and (pine as Node3D).position.z > -6.0:
+					pine.queue_free()
+		original_art.free()
+
+	# En Level01Intro.tscn el brillo del bosque vale 0.10.
+	# Aplicar el mismo a los materiales propios del acceso de la cabaña.
 	_shade_front_forest(forest)
+
+
+func _add_matching_front_pine(parent: Node3D, at: Vector3, height: float) -> void:
+	var tree := REAR_PINE.instantiate() as Node3D
+	tree.position = at
+	tree.scale = Vector3.ONE * (height / 3.0)
+	parent.add_child(tree)
+
 
 func _shade_front_forest(root: Node) -> void:
 	if root is MeshInstance3D:
@@ -458,6 +527,7 @@ func _shade_front_forest(root: Node) -> void:
 					var material := ShaderMaterial.new()
 					material.shader = FRONT_FOREST_SHADE
 					material.set_shader_parameter("base_color", color)
+					material.set_shader_parameter("deep_brightness", 0.10)
 					front_forest_materials[color] = material
 				visual.material_override = front_forest_materials[color] as ShaderMaterial
 	for child in root.get_children():
@@ -468,17 +538,29 @@ func _shade_front_forest(root: Node) -> void:
 func _update_dark_forest_atmosphere() -> void:
 	if exterior_environment == null:
 		return
-	# La iluminación en el punto de transición (-0.70) coincide con
-	# la oscuridad del final del nivel 1, con el porche iluminado al acercarse.
-	var depth: float = smoothstep(0.0, 1.0, clampf((player.global_position.z + 3.7) / 3.4, 0.0, 1.0))
-	exterior_environment.ambient_light_energy = lerpf(0.27, 0.065, depth)
-	exterior_environment.fog_density = lerpf(0.014, 0.055, depth)
-	exterior_environment.fog_light_color = Color(0.08, 0.13, 0.19).lerp(Color(0.008, 0.013, 0.025), depth)
-	cabin_moon.light_energy = lerpf(0.29, 0.035, depth)
+	var front: float = smoothstep(0.0, 1.0, clampf((player.global_position.z + 3.7) / 3.4, 0.0, 1.0))
+	# Gradual lighting change as the player walks through the rear doorway.
+	# At z=-17.05 the values match the level-3 environment exactly.
+	var rear: float = 0.0
+	if back_door_open or GameState.phase == GameState.Phase.DESCENT:
+		rear = smoothstep(0.0, 1.0, clampf((-player.global_position.z - 16.0) / 1.05, 0.0, 1.0))
+	var ambient: float = lerpf(0.27, 0.065, front)
+	var moon_energy: float = lerpf(0.29, 0.035, front)
+	var fog_density: float = lerpf(0.014, 0.055, front)
+	var fog_color: Color = Color(0.08, 0.13, 0.19).lerp(Color(0.008, 0.013, 0.025), front)
+	var backdrop: Color = Color(0.035, 0.057, 0.085).lerp(Color(0.012, 0.020, 0.034), front)
+	exterior_environment.ambient_light_energy = lerpf(ambient, 0.54, rear)
+	exterior_environment.fog_density = lerpf(fog_density, 0.022, rear)
+	exterior_environment.fog_light_color = fog_color.lerp(Color(0.17, 0.24, 0.34), rear)
+	exterior_environment.background_color = backdrop.lerp(Color(0.055, 0.083, 0.132), rear)
+	exterior_environment.ambient_light_color = Color(0.48, 0.60, 0.79).lerp(Color(0.54, 0.67, 0.89), rear)
+	cabin_moon.light_energy = lerpf(moon_energy, 0.8, rear)
+	cabin_moon.light_color = Color(0.65, 0.77, 1.0).lerp(Color(0.71, 0.81, 1.0), rear)
+	cabin_moon.rotation_degrees = Vector3(-46.0, -26.0, 0.0).lerp(Vector3(-42.0, -38.0, 0.0), rear)
 
 func _on_held_item_changed(_item: Node3D) -> void:
-	if _held_id() == &"cabin_wreath":
-		_reveal_key()
+	# Colocar la corona es el único evento que revela la llave.
+	pass
 
 func _apply_ascent_progress() -> void:
 	if _flag("wreath_placed"):
@@ -498,7 +580,11 @@ func _apply_ascent_progress() -> void:
 	if _flag("rear_open"):
 		back_door_open = true
 		_swing_door(art.back_door, 1.58)
-	if _flag("wreath_taken") and not _flag("front_open"):
+		_unblock_rear_exit()
+	if _flag("wreath_placed") and _flag("wreath_taken") and not _flag("front_open"):
+		# En un regreso, la llave queda en el suelo donde cayó, no suspendida.
+		art.key_item.position = Vector3(0.36, 0.12, -2.82)
+		art.key_item.rotation_degrees = Vector3.ZERO
 		art.key_item.show()
 		art.key_item.set_deferred("collision_layer", 1)
 		art.key_item.set_deferred("collision_mask", 1)

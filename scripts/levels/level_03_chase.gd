@@ -7,6 +7,7 @@ const TRACK = preload("res://scripts/levels/level_03_track.gd")
 const PURSUER = preload("res://scripts/levels/level_03_pursuer.gd")
 const SNOW_PUFF = preload("res://scripts/components/snow_puff.gd")
 const CABIN_SHELL = preload("res://scenes/art/level_02/cabin_shell.tscn")
+const CABIN_FOREST = preload("res://scenes/art/level_02/cabin_forest.tscn")
 const RETRO = preload("res://scenes/components/retro_effects.tscn")
 const BELL = preload("res://assets/audio/forest_sleigh_bell.wav")
 const CHAINS = preload("res://assets/audio/ambience/sleigh_launch_synced.wav")
@@ -18,7 +19,8 @@ const STEPS: Array[AudioStream] = [
 ]
 const CABIN := "res://scenes/levels/level_02/level_02_cabin.tscn"
 const SUMMIT := "res://scenes/levels/level_04/level_04_summit.tscn"
-const START := Vector3(0, 0.06, 1.8)
+# Nivel 2 cruza la puerta en z=-17.05; el mismo punto aquí es +2.95.
+const START := Vector3(0, 0.06, 2.95)
 const HIGH_START := Vector3(-0.88, 3.98, -56.45)
 const PURSUER_GATE_Z := -56.85
 const SHELF_Z := -52.25
@@ -109,20 +111,26 @@ func _build_cabin_rear() -> void:
 		var panel := rear.get_node_or_null("Visual") as Node3D
 		if panel != null:
 			panel.rotation.y = 1.58
-	# Replicate the icy-blue rear path of Level 2, centered at local z=-18+20.
-	# It overlaps the start of the mountain track but does not block movement.
-	var rear_path := MeshInstance3D.new()
-	rear_path.name = "MatchingCabinRearPath"
-	var path_mesh := BoxMesh.new()
-	path_mesh.size = Vector3(2.8, 0.025, 4.0)
-	rear_path.mesh = path_mesh
-	var path_material := StandardMaterial3D.new()
-	path_material.albedo_color = Color(0.48, 0.61, 0.73)
-	path_material.roughness = 0.86
-	rear_path.material_override = path_material
-	rear_path.position = Vector3(0, 0.016, 2.0)
-	add_child(rear_path)
-	# The open rear door is now visible behind the player, with no fake wall.
+	# Conservar los mismos árboles y rocas que están a ambos lados de la
+	# cabaña REAL. La antigua escena 3 solo mostraba la carcasa sin ellos.
+	# Las filas del fondo NO se copian: están ocultas también en nivel 2.
+	var original_forest := CABIN_FOREST.instantiate() as Node3D
+	var near_cabin := Node3D.new()
+	near_cabin.name = "MatchingLevel02CabinSideTrees"
+	add_child(near_cabin)
+	for child in original_forest.get_children():
+		if not (child is Node3D):
+			continue
+		var piece := child as Node3D
+		var label := String(piece.name)
+		if (label.begins_with("ForestTree_") or label.begins_with("SnowRock")) and piece.position.z >= -13.5 and piece.position.z <= -3.75:
+			var copy := piece.duplicate() as Node3D
+			copy.position.z += 20.0
+			near_cabin.add_child(copy)
+	original_forest.free()
+	# El sendero delantero y la montaña los dibuja el mismo Track
+	# utilizado en el nivel 2, sin un segundo camino azul encima.
+
 
 func get_travel_player() -> Node3D:
 	return player
