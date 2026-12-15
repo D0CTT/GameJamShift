@@ -116,6 +116,17 @@ func prepare_travel_arrival() -> void:
 func travel_failed() -> void:
 	leaving_for_slope = false
 
+
+## Reintenta el ascenso desde la entrada sin reconstruir ni recargar el nivel.
+func retry_after_fall() -> void:
+	if not is_instance_valid(player):
+		return
+	var start_position := Vector3(0.0, 0.16, 8.5)
+	_last_safe_ground = start_position
+	player.call("revive_from_fall", start_position, 0.0, 0.0)
+	if is_instance_valid(camera):
+		camera.make_current()
+
 func _create_environment() -> void:
 	# Load the panorama at runtime, with a raw-image fallback so a missing import
 	# cache cannot silently leave the level with a flat-color background.
@@ -700,9 +711,14 @@ func _build_passage_from_level03() -> void:
 	box_shape.size = Vector3(5.25, 2.52, 0.45)
 	collision.shape = box_shape
 	arrival_gate.add_child(collision)
+	# A full wooden backing panel sits behind the slats, so tiny seams cannot
+	# reveal the sky or the scenery through the closed gate.
+	_passage_piece(arrival_gate, "SolidWoodBacking", Vector3(0, 0, -0.22), Vector3(5.18, 2.44, 0.10), dark_wood)
 	for i in range(8):
 		var tint := pine if i % 2 == 0 else dark_wood
-		_passage_piece(arrival_gate, "FrozenPlank%02d" % i, Vector3(-2.29 + float(i) * 0.655, 0, 0), Vector3(0.64, 2.48, 0.30), tint)
+		# Slightly overlap neighboring planks; the continuous backing hides any
+		# remaining seam while preserving the alternating timber appearance.
+		_passage_piece(arrival_gate, "FrozenPlank%02d" % i, Vector3(-2.29 + float(i) * 0.655, 0, 0), Vector3(0.67, 2.48, 0.30), tint)
 	for y in [-0.73, 0.69]:
 		_passage_piece(arrival_gate, "Crossbar", Vector3(0, y, -0.18), Vector3(5.15, 0.19, 0.41), dark_wood)
 	for y in [-0.78, 0.78]:
@@ -732,6 +748,24 @@ func _build_passage_from_level03() -> void:
 		var face := _box("PassageRockFace", Vector3(flank_x, 1.15, 12.9), Vector3(5.3, 3.2, 8.1), Color(0.24, 0.30, 0.39), true)
 		(face.get_node("VisualMesh") as MeshInstance3D).hide()
 		_snow_patch("PassageSnowCap", Vector3(flank_x, 2.75, 12.0), Vector3(2.9, 0.36, 3.7), Color(0.84, 0.91, 0.98))
+	# Natural snow banks wrap the entrance instead of leaving the wooden gate
+	# exposed between bare blue rock walls. These are visual only: the doorway
+	# and the central walking lane stay completely clear.
+	for side in [-1, 1]:
+		var sign: float = float(side)
+		var side_name: String = "West" if side < 0 else "East"
+		# A low drift grows out of the ground beside each gate post.
+		_snow_patch("GateSnowFoot" + side_name,
+			Vector3(sign * 3.82, 0.24, 11.8), Vector3(1.58, 0.48, 2.55), Color(0.84, 0.91, 0.98))
+		# A second, taller drift climbs the rock flank and blends into its cap.
+		_snow_patch("GateSnowShoulder" + side_name,
+			Vector3(sign * 4.68, 1.02, 12.25), Vector3(2.20, 0.98, 3.25), Color(0.88, 0.94, 1.0))
+		_snow_patch("GateSnowUpperBank" + side_name,
+			Vector3(sign * 5.38, 2.12, 12.55), Vector3(2.78, 0.76, 3.65), Color(0.91, 0.96, 1.0))
+	# Snow rests on the lintel too, visually joining both side banks into one
+	# snow-covered entrance frame without covering the gate opening.
+	_snow_patch("GateSnowLintelDrift", Vector3(0.0, 3.34, 11.62),
+		Vector3(3.08, 0.34, 0.92), Color(0.93, 0.97, 1.0))
 
 func _tree_position() -> Vector3:
 	return Vector3(CHRISTMAS_TREE_X, _snow_height(CHRISTMAS_TREE_Z) - 0.04, CHRISTMAS_TREE_Z)

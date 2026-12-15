@@ -44,9 +44,22 @@ var green: StandardMaterial3D
 var dark: StandardMaterial3D
 var brown: StandardMaterial3D
 var antler: StandardMaterial3D
+var dialogue_panel: PanelContainer
+var dialogue_label: Label
+var title_card: CenterContainer
+
+# Comentarios contextuales que solo aparecen una vez al acercarse a cada punto.
+var proximity_dialogues_enabled := false
+var proximity_dialogue_active := false
+var proximity_dialogue_queue: Array[String] = []
+var santa_comment_triggered := false
+var rudolph_comment_triggered := false
+var dark_path_comment_triggered := false
 
 func _ready() -> void:
 	$Level.set("integrated_transition", true)
+	# La frase del camino oscuro se muestra con el mismo subtitulo que los demas dialogos.
+	$Level.set("suppress_dark_path_hint", true)
 	$Level.connect("forest_completed", _on_forest_completed)
 	_build_props()
 	escape_avalanche = ESCAPE_AVALANCHE.new()
@@ -54,6 +67,11 @@ func _ready() -> void:
 	props.add_child(escape_avalanche)
 	escape_avalanche.call("configure", get_node_or_null("Level01Art"))
 	_build_hands()
+	_build_intro_ui()
+	# El título del juego ya aparecerá como tarjeta al terminar la cinemática.
+	# Dejamos el Label disponible para objetivos reales del combate final.
+	var objective := player.get_node("HUD/Objective") as Label
+	objective.text = ""
 	if play_intro and not LevelManager.travel_busy:
 		_hide_intro_previews()
 		player.call("set_controls_enabled", false)
@@ -70,8 +88,11 @@ func _ready() -> void:
 		for runner in runners:
 			runner.hide()
 		escape_avalanche.call("settle_immediately")
+		proximity_dialogues_enabled = GameState.phase == GameState.Phase.ASCENT and not GameState.level_01_completed
 
 func _physics_process(_delta: float) -> void:
+	if proximity_dialogues_enabled:
+		_update_proximity_dialogues()
 	if final_pending or is_instance_valid(final_combat) or LevelManager.travel_busy:
 		return
 	if GameState.phase != GameState.Phase.DESCENT or not GameState.level_01_completed:
@@ -80,6 +101,59 @@ func _physics_process(_delta: float) -> void:
 	if player.global_position.z >= -3.8:
 		final_pending = true
 		_start_final_combat.call_deferred()
+
+func _update_proximity_dialogues() -> void:
+	if GameState.phase != GameState.Phase.ASCENT or GameState.level_01_completed:
+		return
+
+	var santa := clearing.get_node_or_null("Sleigh/SantaIntroModel") as Node3D
+	if not santa_comment_triggered and _is_player_near(santa, 2.45):
+		santa_comment_triggered = true
+		_queue_proximity_dialogue("Oh no, Santa...")
+
+	var rudolph := props.get_node_or_null("Rudolph") as Node3D
+	if not rudolph_comment_triggered and _is_player_near(rudolph, 2.35):
+		rudolph_comment_triggered = true
+		_queue_proximity_dialogue("Rudolph...")
+
+	var held := player.get("held_item") as Node3D
+	var carrying_lights: bool = false
+	if is_instance_valid(held):
+		carrying_lights = str(held.get("item_id")) == "powered_lights"
+	var at_dark_path := (
+		player.global_position.z <= -4.15
+		and player.global_position.z > -7.5
+		and absf(player.global_position.x) < 2.35
+	)
+	if not dark_path_comment_triggered and at_dark_path and not carrying_lights:
+		dark_path_comment_triggered = true
+		_queue_proximity_dialogue("It's too dark. I can't go that way.")
+
+func _is_player_near(target: Node3D, radius: float) -> bool:
+	if not is_instance_valid(target) or not is_instance_valid(player):
+		return false
+	var player_xz := Vector2(player.global_position.x, player.global_position.z)
+	var target_xz := Vector2(target.global_position.x, target.global_position.z)
+	return player_xz.distance_to(target_xz) <= radius
+
+func _queue_proximity_dialogue(line: String) -> void:
+	proximity_dialogue_queue.append(line)
+	if not proximity_dialogue_active:
+		_play_next_proximity_dialogue.call_deferred()
+
+func _play_next_proximity_dialogue() -> void:
+	if proximity_dialogue_active or proximity_dialogue_queue.is_empty():
+		return
+	if not is_inside_tree() or not is_instance_valid(dialogue_panel):
+		proximity_dialogue_queue.clear()
+		return
+	proximity_dialogue_active = true
+	var line: String = proximity_dialogue_queue.pop_front()
+	await _show_intro_dialogue(line, 1.65)
+	proximity_dialogue_active = false
+	if not proximity_dialogue_queue.is_empty() and is_inside_tree():
+		await get_tree().create_timer(0.18, false).timeout
+		_play_next_proximity_dialogue.call_deferred()
 
 func _start_final_combat() -> void:
 	if not is_inside_tree():
@@ -149,9 +223,9 @@ func _retry_final_combat() -> void:
 
 func _update_phase_hud() -> void:
 	var objective := player.get_node("HUD/Objective") as Label
-	var down: bool = GameState.phase == GameState.Phase.DESCENT
-	objective.text = "MAKE SHIT CHRISTMAS" if down else "MAKE/SHIFT CHRISTMAS"
-	objective.add_theme_color_override("font_color", Color(1.0, 0.23, 0.26) if down else Color.WHITE)
+	# No repetimos el logotipo en la esquina durante el nivel 1.
+	# El HUD conserva este Label para objetivos del combate final.
+	objective.text = ""
 
 func _process(delta: float) -> void:
 	elapsed += delta
@@ -170,6 +244,109 @@ func _process(delta: float) -> void:
 					var pivot := visual.get_node("Leg%d%d" % [side, leg]) as Node3D
 					pivot.rotation.x = sin(stride + PI * float(side + leg)) * 0.58
 
+func _build_intro_ui() -> void:
+	var overlay := $IntroOverlay as CanvasLayer
+
+	# Subtítulos discretos en la parte inferior, con un borde navideño sutil.
+	dialogue_panel = PanelContainer.new()
+	dialogue_panel.name = "IntroDialogue"
+	dialogue_panel.anchor_left = 0.14
+	dialogue_panel.anchor_right = 0.86
+	dialogue_panel.anchor_top = 0.815
+	dialogue_panel.anchor_bottom = 0.935
+	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialogue_panel.modulate = Color(1, 1, 1, 0)
+	dialogue_panel.hide()
+	var dialogue_style := StyleBoxFlat.new()
+	dialogue_style.bg_color = Color(0.015, 0.045, 0.055, 0.84)
+	dialogue_style.border_color = Color(0.66, 0.16, 0.19, 0.82)
+	dialogue_style.set_border_width_all(2)
+	dialogue_style.set_corner_radius_all(9)
+	dialogue_style.content_margin_left = 22.0
+	dialogue_style.content_margin_right = 22.0
+	dialogue_style.content_margin_top = 10.0
+	dialogue_style.content_margin_bottom = 10.0
+	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
+	overlay.add_child(dialogue_panel)
+
+	dialogue_label = Label.new()
+	dialogue_label.name = "Line"
+	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	dialogue_label.add_theme_font_size_override("font_size", 25)
+	dialogue_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
+	dialogue_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	dialogue_label.add_theme_constant_override("shadow_offset_x", 2)
+	dialogue_label.add_theme_constant_override("shadow_offset_y", 2)
+	dialogue_panel.add_child(dialogue_label)
+
+	# Tarjeta de título centrada: dorado y rojo con contorno verde oscuro.
+	title_card = CenterContainer.new()
+	title_card.name = "IntroTitleCard"
+	title_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	title_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_card.modulate = Color(1, 1, 1, 0)
+	title_card.hide()
+	overlay.add_child(title_card)
+
+	var title_stack := VBoxContainer.new()
+	title_stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_stack.add_theme_constant_override("separation", 0)
+	title_card.add_child(title_stack)
+
+	var makeshift := Label.new()
+	makeshift.text = "MAKESHIFT"
+	makeshift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	makeshift.add_theme_font_size_override("font_size", 68)
+	makeshift.add_theme_color_override("font_color", Color(1.0, 0.82, 0.43))
+	_style_title_label(makeshift)
+	title_stack.add_child(makeshift)
+
+	var christmas := Label.new()
+	christmas.text = "CHRISTMAS"
+	christmas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	christmas.add_theme_font_size_override("font_size", 78)
+	christmas.add_theme_color_override("font_color", Color(0.91, 0.16, 0.20))
+	_style_title_label(christmas)
+	title_stack.add_child(christmas)
+
+func _style_title_label(label: Label) -> void:
+	label.add_theme_color_override("font_outline_color", Color(0.025, 0.12, 0.075, 1.0))
+	label.add_theme_constant_override("outline_size", 6)
+	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
+	label.add_theme_constant_override("shadow_offset_x", 5)
+	label.add_theme_constant_override("shadow_offset_y", 5)
+
+func _show_intro_dialogue(line: String, hold_time: float = 1.8) -> void:
+	if not is_instance_valid(dialogue_panel) or not is_instance_valid(dialogue_label):
+		return
+	dialogue_label.text = line
+	dialogue_panel.show()
+	dialogue_panel.modulate.a = 0.0
+	var fade_in := create_tween()
+	fade_in.tween_property(dialogue_panel, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
+	await fade_in.finished
+	await get_tree().create_timer(hold_time, false).timeout
+	var fade_out := create_tween()
+	fade_out.tween_property(dialogue_panel, "modulate:a", 0.0, 0.30).set_trans(Tween.TRANS_SINE)
+	await fade_out.finished
+	dialogue_panel.hide()
+
+func _show_intro_title() -> void:
+	if not is_instance_valid(title_card):
+		return
+	title_card.show()
+	title_card.modulate.a = 0.0
+	var fade_in := create_tween()
+	fade_in.tween_property(title_card, "modulate:a", 1.0, 0.85).set_trans(Tween.TRANS_SINE)
+	await fade_in.finished
+	await get_tree().create_timer(2.6, false).timeout
+	var fade_out := create_tween()
+	fade_out.tween_property(title_card, "modulate:a", 0.0, 1.0).set_trans(Tween.TRANS_SINE)
+	await fade_out.finished
+	title_card.hide()
+
 func _run_crash_then_wakeup() -> void:
 	# The sleigh flew diagonally offscreen and exploded in the MAIN MENU.
 	# Enter this scene already black; do not replay a separate visible crash.
@@ -183,6 +360,7 @@ func _run_intro() -> void:
 	wake.tween_property(camera, "position:y", -0.19, 1.5).set_trans(Tween.TRANS_SINE)
 	wake.tween_property(camera, "rotation:z", 0.0, 1.5)
 	await wake.finished
+	await _show_intro_dialogue("What knocked us down?", 1.7)
 	# Mira las manos rojas brillantes.
 	hands.show()
 	var look_hands := create_tween().set_parallel(true)
@@ -191,7 +369,8 @@ func _run_intro() -> void:
 	look_hands.tween_property(right_hand, "position:y", -0.22, 0.7)
 	look_hands.tween_property(camera, "position:y", 0.0, 0.7)
 	await look_hands.finished
-	await get_tree().create_timer(0.85, false).timeout
+	await _show_intro_dialogue("What happened?", 1.7)
+	await get_tree().create_timer(0.45, false).timeout
 	var lower := create_tween().set_parallel(true)
 	lower.tween_property(left_hand, "position:y", -0.65, 0.45)
 	lower.tween_property(right_hand, "position:y", -0.65, 0.45)
@@ -235,7 +414,7 @@ func _run_intro() -> void:
 	await get_tree().create_timer(1.2, false).timeout
 	# El saco en la cima es el último punto de atención.
 	await _look_at_point(bag.global_position, 1.25)
-	await get_tree().create_timer(1.3, false).timeout
+	await _show_intro_dialogue("Well, never mind. I'll have to put together a makeshift Christmas. For Santa!", 2.8)
 	# Restablecer exactamente la pose de juego, sin sustituir al Player.
 	var settle := create_tween().set_parallel(true)
 	settle.tween_property(head, "rotation:x", 0.0, 0.55)
@@ -245,10 +424,16 @@ func _run_intro() -> void:
 	camera.position = Vector3.ZERO
 	camera.rotation = Vector3.ZERO
 	player.velocity = Vector3.ZERO
-	hud.show()
 	shade.hide()
 	_restore_intro_previews()
+	# El logotipo aparece como cierre de la cinemática y se desvanece antes del control.
+	await _show_intro_title()
+	hud.show()
+	var objective := hud.get_node_or_null("Objective") as Label
+	if is_instance_valid(objective):
+		objective.text = ""
 	player.call("set_controls_enabled", true)
+	proximity_dialogues_enabled = GameState.phase == GameState.Phase.ASCENT and not GameState.level_01_completed
 	intro_finished.emit()
 
 func _hide_intro_previews() -> void:

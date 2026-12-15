@@ -1,32 +1,32 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene format=3 uid="uid://iuq0okrsqhf5"]
 
-[ext_resource type="Script" path="res://scripts/levels/level_04_summit.gd" id="1_script"]
-[ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="2_player"]
+[ext_resource type="Script" uid="uid://dti2sgyggy42n" path="res://scripts/levels/level_04_summit.gd" id="1_script"]
+[ext_resource type="PackedScene" uid="uid://o4i8647lr7b0" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/art/level_01/snowfall.tscn" id="3_snow"]
-[ext_resource type="AudioStream" path="res://assets/audio/ambience/winter_wind.wav" id="5_wind"]
+[ext_resource type="AudioStream" uid="uid://b6bofet7lo81s" path="res://assets/audio/ambience/winter_wind.wav" id="5_wind"]
 
-[node name="Level04Summit" type="Node3D"]
+[node name="Level04Summit" type="Node3D" unique_id=141517386]
 script = ExtResource("1_script")
 
-[node name="Terrain" type="Node3D" parent="."]
+[node name="Terrain" type="Node3D" parent="." unique_id=2087326064]
 
-[node name="Gifts" type="Node3D" parent="."]
+[node name="Gifts" type="Node3D" parent="." unique_id=643901278]
 
-[node name="Player" parent="." instance=ExtResource("2_player")]
-position = Vector3(0, 0.06, 8.5)
+[node name="Player" parent="." unique_id=170986246 instance=ExtResource("2_player")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 8.5)
 
-[node name="Snowfall" parent="." instance=ExtResource("3_snow")]
+[node name="Snowfall" parent="." unique_id=2025477112 instance=ExtResource("3_snow")]
 target_path = NodePath("../Player")
 follow_height = 4.5
 
-[node name="Wind" type="AudioStreamPlayer" parent="."]
+[node name="Wind" type="AudioStreamPlayer" parent="." unique_id=896652682]
 stream = ExtResource("5_wind")
 volume_db = -25.0
 
-[node name="Overlay" type="CanvasLayer" parent="."]
+[node name="Overlay" type="CanvasLayer" parent="." unique_id=595496406]
 layer = 8
 
-[node name="Hint" type="Label" parent="Overlay"]
+[node name="Hint" type="Label" parent="Overlay" unique_id=1197211781]
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
@@ -37,17 +37,16 @@ offset_right = -24.0
 offset_bottom = -18.0
 grow_horizontal = 2
 grow_vertical = 0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.94, 0.96, 1, 1)
 theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 18
+text = "Reach the sack at the summit"
 horizontal_alignment = 1
 autowrap_mode = 2
-text = "Reach the sack at the summit"
 
-[node name="Fade" type="ColorRect" parent="Overlay"]
+[node name="Fade" type="ColorRect" parent="Overlay" unique_id=1673332070]
 visible = false
 anchors_preset = 15
 anchor_right = 1.0

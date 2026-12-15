@@ -36,6 +36,7 @@ var shadow: Node3D
 var cabin: Node3D
 var cabin_lamp: OmniLight3D
 var integrated_transition := false
+var suppress_dark_path_hint := false
 var event_started := false
 var event_finished := false
 var arriving := false
@@ -100,7 +101,7 @@ func _physics_process(_delta: float) -> void:
 	environment.background_color = initial_background.lerp(Color(0.012, 0.020, 0.034), darkness)
 	environment.fog_density = lerpf(clearing_fog_density, 0.055, darkness)
 	hint.hide()
-	if z < -4.0 and z > -6.0 and absf(player.global_position.x) < 2.1 and not carrying and not completed and not returning:
+	if z < -4.0 and z > -6.0 and absf(player.global_position.x) < 2.1 and not carrying and not completed and not returning and not suppress_dark_path_hint:
 		_show_hint("You need the Christmas lights to cross the forest.")
 	if z < -11.0 and carrying and not event_started and not returning:
 		event_started = true

@@ -158,42 +158,122 @@ func _die_from_fall(drop_height: float) -> void:
 	_dead_from_fall = true
 	controls_enabled = false
 	velocity = Vector3.ZERO
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	died_from_fall.emit(drop_height)
+
 	var overlay := CanvasLayer.new()
-	overlay.name = "FatalFallOverlay"
+	overlay.name = "FallRetryOverlay"
 	overlay.layer = 120
 	add_child(overlay)
+
 	var darkness := ColorRect.new()
+	darkness.name = "Darkness"
 	overlay.add_child(darkness)
-	darkness.set_anchors_preset(Control.PRESET_FULL_RECT)
-	darkness.color = Color(0.035, 0.018, 0.026, 0.0)
+	darkness.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	darkness.color = Color(0.015, 0.018, 0.03, 0.0)
 	darkness.mouse_filter = Control.MOUSE_FILTER_STOP
+
 	var center := CenterContainer.new()
 	overlay.add_child(center)
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_STOP
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(420.0, 270.0)
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.035, 0.045, 0.065, 0.97)
+	panel_style.border_color = Color(0.62, 0.12, 0.18, 0.95)
+	panel_style.set_border_width_all(2)
+	panel_style.set_corner_radius_all(8)
+	panel_style.content_margin_left = 38.0
+	panel_style.content_margin_right = 38.0
+	panel_style.content_margin_top = 30.0
+	panel_style.content_margin_bottom = 30.0
+	panel.add_theme_stylebox_override("panel", panel_style)
+	center.add_child(panel)
+
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 14)
-	center.add_child(stack)
+	stack.add_theme_constant_override("separation", 18)
+	panel.add_child(stack)
+
 	var title := Label.new()
-	title.text = "CAÍDA MORTAL"
+	title.text = "YOU DIED"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 44)
-	title.add_theme_color_override("font_color", Color(0.95, 0.24, 0.28))
+	title.add_theme_font_size_override("font_size", 46)
+	title.add_theme_color_override("font_color", Color(0.96, 0.22, 0.28))
 	stack.add_child(title)
-	var description := Label.new()
-	description.text = "El duende no sobrevivió. Reiniciando el nivel..."
-	description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	description.add_theme_font_size_override("font_size", 20)
-	description.add_theme_color_override("font_color", Color(0.95, 0.95, 0.96))
-	stack.add_child(description)
+
+	var retry_button := _make_fall_menu_button("RETRY")
+	stack.add_child(retry_button)
+	var exit_button := _make_fall_menu_button("EXIT")
+	stack.add_child(exit_button)
+	retry_button.pressed.connect(_on_fall_retry_pressed.bind(overlay))
+	exit_button.pressed.connect(_on_fall_exit_pressed)
+
 	var fade_in := create_tween()
-	fade_in.tween_property(darkness, "color:a", 0.92, 0.28)
+	fade_in.tween_property(darkness, "color:a", 0.90, 0.28)
 	await fade_in.finished
-	await get_tree().create_timer(1.35, false).timeout
-	# Parked adjacent levels must not retain an orphan Player after a fatal fall.
-	if LevelManager.has_method("clear_travel_cache"):
-		LevelManager.clear_travel_cache()
-	get_tree().reload_current_scene()
+	if is_instance_valid(retry_button):
+		retry_button.grab_focus()
+
+
+func _make_fall_menu_button(label_text: String) -> Button:
+	var button := Button.new()
+	button.text = label_text
+	button.custom_minimum_size = Vector2(300.0, 54.0)
+	button.focus_mode = Control.FOCUS_ALL
+	button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_font_size_override("font_size", 23)
+	button.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_focus_color", Color.WHITE)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color(0.10, 0.13, 0.19, 0.96)
+	normal.border_color = Color(0.48, 0.55, 0.68, 0.72)
+	normal.set_border_width_all(1)
+	normal.set_corner_radius_all(5)
+	var hover := normal.duplicate() as StyleBoxFlat
+	hover.bg_color = Color(0.19, 0.23, 0.31, 1.0)
+	hover.border_color = Color(0.82, 0.87, 0.96, 0.95)
+	var pressed := normal.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color(0.28, 0.12, 0.16, 1.0)
+	button.add_theme_stylebox_override("normal", normal)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("focus", hover)
+	button.add_theme_stylebox_override("pressed", pressed)
+	return button
+
+
+func _on_fall_retry_pressed(overlay: CanvasLayer) -> void:
+	if is_instance_valid(overlay):
+		overlay.queue_free()
+	var scene := get_tree().current_scene
+	if is_instance_valid(scene) and scene.has_method("retry_after_fall"):
+		scene.call("retry_after_fall")
+	else:
+		# Otros niveles conservan su comportamiento de reintento anterior.
+		get_tree().reload_current_scene()
+
+
+func _on_fall_exit_pressed() -> void:
+	get_tree().quit()
+
+
+func revive_from_fall(spawn_position: Vector3, spawn_yaw: float = 0.0, head_pitch: float = 0.0) -> void:
+	global_position = spawn_position
+	rotation.y = spawn_yaw
+	head.rotation.x = head_pitch
+	velocity = Vector3.ZERO
+	_dead_from_fall = false
+	controls_enabled = true
+	drop_requested = false
+	_fall_tracking = false
+	_fall_peak_y = spawn_position.y
+	_safe_ground_position = spawn_position
+	_has_safe_ground = true
+	reset_fall_tracking()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func try_interact() -> void:

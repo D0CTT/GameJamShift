@@ -20,6 +20,37 @@ func _ready() -> void:
 		slot.connect("piece_placed", _on_piece_placed)
 		set_slot_active(slot, false)
 	set_slot_active(slots[0], true)
+	# Si el nivel 1 se vuelve a cargar durante el descenso, el muñeco ya debe
+	# estar construido. level_01_completed se conserva en GameState aunque
+	# LevelManager tenga que descartar la escena aparcada tras una caída fatal.
+	if GameState.phase == GameState.Phase.DESCENT and GameState.level_01_completed:
+		_restore_completed_snowman()
+
+func _restore_completed_snowman() -> void:
+	for slot in slots:
+		var preview := slot.get_node_or_null("Preview") as MeshInstance3D
+		var point := slot.get_node_or_null("PlacementPoint") as Node3D
+		if is_instance_valid(preview) and is_instance_valid(point):
+			var piece := preview.duplicate() as MeshInstance3D
+			var piece_transform: Transform3D = point.transform.affine_inverse() * preview.transform
+			if is_instance_valid(piece):
+				piece.name = "RestoredSnowmanPiece"
+				# El preview usa un material translúcido; recuperar el material
+				# original de la malla para que la pieza se vea sólida.
+				piece.material_override = null
+				piece.material_overlay = null
+				point.add_child(piece)
+				piece.transform = piece_transform
+				preview.hide()
+		slot.set("filled", true)
+		slot.collision_layer = 0
+		slot.collision_mask = 0
+	stage = slots.size()
+	complete = true
+	if is_instance_valid(battery):
+		battery.hide()
+		battery.collision_layer = 0
+		battery.collision_mask = 0
 	# Los hijos ya ejecutaron _ready: Pickup conserva sus capas originales.
 	if is_instance_valid(battery):
 		battery.hide()

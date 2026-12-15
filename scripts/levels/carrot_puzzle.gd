@@ -17,7 +17,9 @@ var original_shape_transform: Transform3D
 var landing: Vector3
 var released := false
 var falling := false
-var hint: Label
+var thought_panel: PanelContainer
+var thought_label: Label
+var thought_shown := false
 var carrot_glint: Node3D
 
 func _ready() -> void:
@@ -54,7 +56,7 @@ func _ready() -> void:
 	shine.ignore_depth = true
 	carrot.add_child(shine)
 	carrot_glint = shine
-	_build_hint()
+	_build_thought()
 
 func _can_use() -> bool:
 	if not is_instance_valid(player) or not player.is_inside_tree():
@@ -164,37 +166,76 @@ func _play_sound(at: Vector3, stream: AudioStream) -> void:
 	audio.finished.connect(audio.queue_free)
 	audio.play()
 
-func _build_hint() -> void:
-	hint = Label.new()
-	hint.name = "CarrotPuzzleHint"
-	player.get_node("HUD").add_child(hint)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	hint.offset_top = -80.0
-	hint.offset_bottom = -54.0
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.add_theme_font_size_override("font_size", 17)
-	hint.add_theme_color_override("font_shadow_color", Color.BLACK)
-	hint.add_theme_constant_override("shadow_offset_x", 2)
-	hint.add_theme_constant_override("shadow_offset_y", 2)
-	hint.hide()
+func _build_thought() -> void:
+	# A short inner monologue replaces the old instructional text prompt.
+	thought_panel = PanelContainer.new()
+	thought_panel.name = "CarrotThought"
+	thought_panel.anchor_left = 0.10
+	thought_panel.anchor_right = 0.90
+	thought_panel.anchor_top = 0.785
+	thought_panel.anchor_bottom = 0.955
+	thought_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	thought_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
+	thought_panel.hide()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.012, 0.045, 0.040, 0.90)
+	style.border_color = Color(0.78, 0.57, 0.25, 0.96)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 24.0
+	style.content_margin_right = 24.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	thought_panel.add_theme_stylebox_override("panel", style)
+	player.get_node("HUD").add_child(thought_panel)
+
+	thought_label = Label.new()
+	thought_label.name = "Thought"
+	thought_label.text = "The snowman's nose! Maybe if I throw something at it, I can knock it down... but what could I throw?"
+	thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	thought_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	thought_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	thought_label.add_theme_font_size_override("font_size", 23)
+	thought_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
+	thought_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	thought_label.add_theme_constant_override("shadow_offset_x", 2)
+	thought_label.add_theme_constant_override("shadow_offset_y", 2)
+	thought_panel.add_child(thought_label)
+
+func _show_carrot_thought() -> void:
+	if not is_inside_tree() or not is_instance_valid(thought_panel):
+		return
+	thought_panel.show()
+	thought_panel.modulate.a = 0.0
+	var fade_in := create_tween()
+	fade_in.tween_property(thought_panel, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await fade_in.finished
+	await get_tree().create_timer(3.6, false).timeout
+	if not is_inside_tree() or not is_instance_valid(thought_panel):
+		return
+	var fade_out := create_tween()
+	fade_out.tween_property(thought_panel, "modulate:a", 0.0, 0.42).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	await fade_out.finished
+	if is_instance_valid(thought_panel):
+		thought_panel.hide()
 
 func _process(_delta: float) -> void:
 	# Keep the marker only while the carrot has not landed on the ground.
 	if is_instance_valid(carrot_glint):
 		carrot_glint.set("enabled", not released)
-	if not is_instance_valid(hint):
+	if thought_shown or not _can_use() or released or falling:
 		return
-	if not _can_use() or released or falling or player.global_position.distance_to(target_tree.global_position) > 4.5:
-		hint.hide()
+	if player.global_position.distance_to(target_tree.global_position) > 4.5:
 		return
-	var held := player.get("held_item") as Node3D
-	var spanish: bool = LanguageManager.current_locale == "es"
-	if is_instance_valid(held):
-		if held.get("item_id") != BALL_ID:
-			hint.hide()
-			return
-		hint.text = "Apunta a la zanahoria y lanza con clic izquierdo" if spanish else "Aim at the carrot and left click to throw"
-	else:
-		hint.text = "Mira a la nieve y pulsa E para formar una bola" if spanish else "Look at the snow and press E to make a snowball"
-	hint.show()
+	# Trigger only when the player actually turns toward the carrot in the tree.
+	var camera := player.get_node("Head/Camera3D") as Camera3D
+	if not is_instance_valid(camera):
+		return
+	var to_carrot := carrot.global_position - camera.global_position
+	if to_carrot.length_squared() < 0.001:
+		return
+	var view_direction := -camera.global_transform.basis.z.normalized()
+	if view_direction.dot(to_carrot.normalized()) < 0.58:
+		return
+	thought_shown = true
+	_show_carrot_thought.call_deferred()
