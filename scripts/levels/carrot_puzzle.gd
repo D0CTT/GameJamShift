@@ -56,7 +56,7 @@ func _ready() -> void:
 	shine.ignore_depth = true
 	carrot.add_child(shine)
 	carrot_glint = shine
-	_build_thought()
+
 
 func _can_use() -> bool:
 	if not is_instance_valid(player) or not player.is_inside_tree():
@@ -170,16 +170,16 @@ func _build_thought() -> void:
 	# A short inner monologue replaces the old instructional text prompt.
 	thought_panel = PanelContainer.new()
 	thought_panel.name = "CarrotThought"
-	thought_panel.anchor_left = 0.10
-	thought_panel.anchor_right = 0.90
-	thought_panel.anchor_top = 0.785
-	thought_panel.anchor_bottom = 0.955
+	thought_panel.anchor_left = 0.14
+	thought_panel.anchor_right = 0.86
+	thought_panel.anchor_top = 0.72
+	thought_panel.anchor_bottom = 0.83
 	thought_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	thought_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
 	thought_panel.hide()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.012, 0.045, 0.040, 0.90)
-	style.border_color = Color(0.78, 0.57, 0.25, 0.96)
+	style.bg_color = Color(0.015, 0.045, 0.055, 0.90)
+	style.border_color = Color(0.66, 0.16, 0.19, 0.82)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(10)
 	style.content_margin_left = 24.0
@@ -195,7 +195,7 @@ func _build_thought() -> void:
 	thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	thought_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	thought_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	thought_label.add_theme_font_size_override("font_size", 23)
+	thought_label.add_theme_font_size_override("font_size", 25)
 	thought_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
 	thought_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
 	thought_label.add_theme_constant_override("shadow_offset_x", 2)
@@ -210,7 +210,7 @@ func _show_carrot_thought() -> void:
 	var fade_in := create_tween()
 	fade_in.tween_property(thought_panel, "modulate:a", 1.0, 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	await fade_in.finished
-	await get_tree().create_timer(3.6, false).timeout
+	await get_tree().create_timer(6.0, false).timeout
 	if not is_inside_tree() or not is_instance_valid(thought_panel):
 		return
 	var fade_out := create_tween()
@@ -238,4 +238,9 @@ func _process(_delta: float) -> void:
 	if view_direction.dot(to_carrot.normalized()) < 0.58:
 		return
 	thought_shown = true
-	_show_carrot_thought.call_deferred()
+	var intro := get_parent().get_parent().get_parent()
+	if intro.has_method("_queue_proximity_dialogue"):
+		intro.call("_queue_proximity_dialogue", "The snowman's nose! Maybe I could knock it down... but what could I throw?")
+	else:
+		_build_thought()
+		_show_carrot_thought.call_deferred()

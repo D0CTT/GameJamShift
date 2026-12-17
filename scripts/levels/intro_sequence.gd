@@ -55,6 +55,10 @@ var proximity_dialogue_queue: Array[String] = []
 var santa_comment_triggered := false
 var rudolph_comment_triggered := false
 var dark_path_comment_triggered := false
+var hint_stage := -1
+var hint_power_stage := -1
+var hint_wait := 0.0
+var hint_reminded := false
 
 func _ready() -> void:
 	$Level.set("integrated_transition", true)
@@ -93,6 +97,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if proximity_dialogues_enabled:
 		_update_proximity_dialogues()
+		_update_puzzle_thoughts(_delta)
 	if final_pending or is_instance_valid(final_combat) or LevelManager.travel_busy:
 		return
 	if GameState.phase != GameState.Phase.DESCENT or not GameState.level_01_completed:
@@ -127,7 +132,43 @@ func _update_proximity_dialogues() -> void:
 	)
 	if not dark_path_comment_triggered and at_dark_path and not carrying_lights:
 		dark_path_comment_triggered = true
-		_queue_proximity_dialogue("It's too dark. I can't go that way.")
+		_queue_proximity_dialogue("It's too dark. I need a light before I can cross.")
+
+# Thoughts are tied to progress, not a permanent checklist.
+func _update_puzzle_thoughts(delta: float) -> void:
+	if GameState.phase != GameState.Phase.ASCENT or GameState.level_01_completed or LevelManager.travel_busy or not bool(player.get("controls_enabled")) or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var snowman := clearing.get_node_or_null("Snowman")
+	if not is_instance_valid(snowman):
+		return
+	var power := snowman.get_node_or_null("PowerAssembly")
+	if not is_instance_valid(power):
+		return
+	var stage := int(snowman.get("stage"))
+	var pstage := int(power.get("stage"))
+	if stage != hint_stage or pstage != hint_power_stage:
+		hint_stage = stage
+		hint_power_stage = pstage
+		hint_wait = 0.0
+		hint_reminded = false
+	if hint_reminded or proximity_dialogue_active or not proximity_dialogue_queue.is_empty():
+		return
+	hint_wait += delta
+	if hint_wait < (9.0 if stage == 0 or stage >= 7 else 22.0):
+		return
+	var line := ""
+	if stage < 7:
+		var thoughts: Array[String] = ["A snowman... maybe I could bring a little Christmas back to this place.", "Something about those snowballs looks familiar.", "He's starting to look like a proper snowman.", "He's missing something right in the middle of his face...", "He looks rather lonely without arms.", "One arm looks a little odd on its own.", "Even a snowman could use something warm."]
+		line = thoughts[stage]
+	else:
+		match pstage:
+			1: line = "A battery? I wonder what it used to power."
+			2: line = "If only I had something to light up with that power..."
+			3: line = "Those lights might be just what I need in the dark."
+			4: line = "I can finally see a little further into the woods."
+	hint_reminded = true
+	if not line.is_empty():
+		_queue_proximity_dialogue(line)
 
 func _is_player_near(target: Node3D, radius: float) -> bool:
 	if not is_instance_valid(target) or not is_instance_valid(player):
@@ -142,6 +183,9 @@ func _queue_proximity_dialogue(line: String) -> void:
 		_play_next_proximity_dialogue.call_deferred()
 
 func _play_next_proximity_dialogue() -> void:
+	if GameState.phase != GameState.Phase.ASCENT or GameState.level_01_completed:
+		proximity_dialogue_queue.clear()
+		return
 	if proximity_dialogue_active or proximity_dialogue_queue.is_empty():
 		return
 	if not is_inside_tree() or not is_instance_valid(dialogue_panel):
@@ -250,17 +294,18 @@ func _build_intro_ui() -> void:
 	# Subtítulos discretos en la parte inferior, con un borde navideño sutil.
 	dialogue_panel = PanelContainer.new()
 	dialogue_panel.name = "IntroDialogue"
-	dialogue_panel.anchor_left = 0.14
-	dialogue_panel.anchor_right = 0.86
-	dialogue_panel.anchor_top = 0.815
-	dialogue_panel.anchor_bottom = 0.935
+	dialogue_panel.anchor_left = 0.20
+	dialogue_panel.anchor_right = 0.80
+	dialogue_panel.anchor_top = 0.84
+	dialogue_panel.anchor_bottom = 0.94
 	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialogue_panel.modulate = Color(1, 1, 1, 0)
 	dialogue_panel.hide()
 	var dialogue_style := StyleBoxFlat.new()
-	dialogue_style.bg_color = Color(0.015, 0.045, 0.055, 0.84)
-	dialogue_style.border_color = Color(0.66, 0.16, 0.19, 0.82)
-	dialogue_style.set_border_width_all(2)
+	dialogue_style.bg_color = Color("0c1c17df")
+	dialogue_style.border_color = Color("b99a58")
+	dialogue_style.set_border_width_all(1)
+	dialogue_style.border_width_bottom = 3
 	dialogue_style.set_corner_radius_all(9)
 	dialogue_style.content_margin_left = 22.0
 	dialogue_style.content_margin_right = 22.0
@@ -274,12 +319,27 @@ func _build_intro_ui() -> void:
 	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_label.add_theme_font_size_override("font_size", 25)
+	dialogue_label.add_theme_font_size_override("font_size", 32)
 	dialogue_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
 	dialogue_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 	dialogue_label.add_theme_constant_override("shadow_offset_x", 2)
 	dialogue_label.add_theme_constant_override("shadow_offset_y", 2)
-	dialogue_panel.add_child(dialogue_label)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 4)
+	dialogue_panel.add_child(stack)
+	var speaker := Label.new()
+	speaker.text = "❄  ELF  ❄"
+	speaker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speaker.add_theme_font_size_override("font_size", 19)
+	speaker.add_theme_color_override("font_color", Color("e5bf76"))
+	stack.add_child(speaker)
+	dialogue_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(dialogue_label)
+	var accent := ColorRect.new()
+	accent.color = Color("a83d45")
+	accent.custom_minimum_size.y = 2.0
+	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(accent)
 
 	# Tarjeta de título centrada: dorado y rojo con contorno verde oscuro.
 	title_card = CenterContainer.new()
@@ -327,7 +387,7 @@ func _show_intro_dialogue(line: String, hold_time: float = 1.8) -> void:
 	var fade_in := create_tween()
 	fade_in.tween_property(dialogue_panel, "modulate:a", 1.0, 0.24).set_trans(Tween.TRANS_SINE)
 	await fade_in.finished
-	await get_tree().create_timer(hold_time, false).timeout
+	await get_tree().create_timer(maxf(hold_time, float(line.length()) / 19.0 + 0.7), false).timeout
 	var fade_out := create_tween()
 	fade_out.tween_property(dialogue_panel, "modulate:a", 0.0, 0.30).set_trans(Tween.TRANS_SINE)
 	await fade_out.finished

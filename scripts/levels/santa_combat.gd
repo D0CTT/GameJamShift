@@ -881,6 +881,8 @@ func _start_fight() -> void:
 		fallen_rudolph.hide()
 	rudolph.show()
 	rudolph.start_fight()
+	# Crossfade out the villain's rampage track as Santa's boss theme begins.
+	GameState.stop_villain_music(0.45)
 	boss_music.play_phase(1)
 	santa_laugh_clock = santa_rng.randf_range(2.5, 4.0)
 	active = true

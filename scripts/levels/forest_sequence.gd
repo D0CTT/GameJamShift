@@ -114,7 +114,7 @@ func _physics_process(_delta: float) -> void:
 			arriving = true
 			_arrive.call_deferred()
 		elif not carrying:
-			_show_hint("Pick up the lights before continuing.")
+			_show_hint("I shouldn't leave those lights behind.")
 		elif event_finished:
 			arriving = true
 			_arrive.call_deferred()
@@ -270,7 +270,8 @@ func _arrive() -> void:
 	reveal.tween_property(fade, "color:a", 0.0, 0.8)
 	await reveal.finished
 	player.call("set_controls_enabled", true)
-	_show_hint("Level 1 complete - Cabin reached (prototype)")
+	if not integrated_transition:
+		_show_hint("A cabin... finally, some shelter.")
 	forest_completed.emit(player.get("held_item") as Node3D)
 	await get_tree().create_timer(4.0, false).timeout
 	hint.hide()

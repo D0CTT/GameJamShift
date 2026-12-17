@@ -23,8 +23,11 @@ LevelManager="*uid://bm8bbbi5fb7b6"
 
 [display]
 
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/window_width_override=1920
+window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
-window/stretch/aspect="expand"
 
 [global_group]
 

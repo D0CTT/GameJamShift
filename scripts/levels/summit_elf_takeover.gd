@@ -1,7 +1,6 @@
 extends Node
-## The Level 3 pursuer SHOVES the original protagonist off the giant tree.
-## The fatal story fall is animated on a separate visual actor; gameplay falls
-## are managed by player.gd. Only AFTER the impact is control given to the villain.
+## The red pursuer throws the protagonist from the tree, shown entirely from
+## the protagonist's first-person point of view. The body remains below after impact.
 
 const HERO = preload("res://scenes/art/characters/fallen_elf.tscn")
 const KILLER = preload("res://scripts/levels/level_03_pursuer.gd")
@@ -21,11 +20,17 @@ func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade:
 	var behind: Vector3 = -forward
 	var outward: Vector3 = (right * 0.82 - forward * 0.56).normalized()
 
+	var camera_home_transform: Transform3D = first_person.transform
+	var camera_home_fov: float = first_person.fov
+	var camera_start: Vector3 = first_person.global_position
+
 	var original_elf := HERO.instantiate() as Node3D
 	original_elf.name = "ProtagonistThrownFromTree"
 	world.add_child(original_elf)
 	original_elf.global_position = hero_start
 	original_elf.rotation.y = player.rotation.y
+	# Avoid clipping the POV camera into the duplicate elf's head during the shove.
+	original_elf.hide()
 
 	# The SAME red-coated pursuer from level 3, not a transformed hero.
 	var killer := KILLER.new() as Node3D
@@ -42,65 +47,75 @@ func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade:
 	var ground_y: float = float(world.call("_snow_height", landing_xz.z))
 	var landing := Vector3(landing_xz.x, ground_y + 0.14, landing_xz.z)
 
-	var shot := Camera3D.new()
-	shot.name = "ThrowFromTreeCamera"
-	shot.fov = 63.0
-	world.add_child(shot)
-	var shot_start: Vector3 = hero_start + right * 3.8 - forward * 5.2 + Vector3.UP * 2.8
-	var shot_end: Vector3 = landing + outward * 4.0 + Vector3.UP * 6.0
-	shot.global_position = shot_start
-	shot.look_at(hero_start + Vector3.UP * 0.55)
-	shot.make_current()
-
-	# Open directly on the two elves at the tree tip: no skull/fire overlay.
+	# Keep the real player camera active: the shove and the entire fall are POV.
+	first_person.make_current()
+	first_person.global_position = camera_start
+	first_person.look_at(killer.global_position + Vector3.UP * 0.72)
+	first_person.fov = 63.0
 	shade.color = Color(0, 0, 0, 1.0)
 	var fade_into_scene := create_tween()
 	fade_into_scene.tween_property(shade, "color:a", 0.0, 0.54)
 	await fade_into_scene.finished
-	# Give the new protagonist's half-skull a legible close-up BEFORE the shove.
-	# The other elf is still a separate actor, not a transformation.
-	var skull_closeup: Vector3 = killer.global_position + forward * 1.65 + right * 1.00 + Vector3.UP * 0.82
-	var reveal_face := create_tween()
-	reveal_face.tween_method(Callable(self, "_focus_on_killer").bind(shot, shot_start, skull_closeup, killer),
-		0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+	# The killer leans into the player's personal space for a clear reveal.
+	var killer_focus: Vector3 = killer.global_position + Vector3.UP * 0.72
+	var look_direction: Vector3 = (killer_focus - camera_start).normalized()
+	var closeup_position: Vector3 = camera_start + look_direction * 0.18
+	var reveal_face := create_tween().set_parallel(true)
+	reveal_face.tween_property(first_person, "global_position", closeup_position, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	reveal_face.tween_property(first_person, "fov", 49.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	await reveal_face.finished
 	await get_tree().create_timer(0.44, false).timeout
 	var pullback := create_tween().set_parallel(true)
-	pullback.tween_property(shot, "global_position", shot_start, 0.34).set_trans(Tween.TRANS_SINE)
-	pullback.tween_property(shot, "fov", 63.0, 0.34)
+	pullback.tween_property(first_person, "global_position", camera_start, 0.34).set_trans(Tween.TRANS_SINE)
+	pullback.tween_property(first_person, "fov", 63.0, 0.34)
 	await pullback.finished
-	shot.look_at(hero_start + Vector3.UP * 0.55)
 
 	# The murderer lunges and shoves the hero OFF the platform.
 	var shove_spot: Vector3 = hero_start + behind * 0.22 + right * 0.06
 	var lunge := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	lunge.tween_property(killer, "global_position", shove_spot, 0.28)
-	lunge.tween_property(shot, "fov", 56.0, 0.28)
+	lunge.tween_property(first_person, "global_position", camera_start - look_direction * 0.16 + Vector3.UP * 0.08, 0.28)
+	lunge.tween_property(first_person, "fov", 57.0, 0.28)
+	var lunge_rotation: Vector3 = first_person.global_rotation + Vector3(0.0, 0.0, 0.16)
+	lunge.tween_property(first_person, "global_rotation", lunge_rotation, 0.28)
 	await lunge.finished
 	killer.call("set_pose", 0.0, -0.75)
 	_sound_at(world, hero_start + Vector3.UP * 0.45, -10.0)
 	get_tree().call_group("makeshift_retro_fx", "pulse", 0.58, false)
 
 	var edge: Vector3 = hero_start + outward * 2.45 + Vector3.UP * 0.60
+	var camera_edge: Vector3 = edge + Vector3.UP * 0.88
+	var launch_rotation: Vector3 = first_person.global_rotation + Vector3(0.10, 0.0, 0.30)
 	var launched := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	launched.tween_property(original_elf, "global_position", edge, 0.34)
 	launched.tween_property(original_elf, "rotation:z", 0.82, 0.34)
+	launched.tween_property(first_person, "global_position", camera_edge, 0.34)
+	launched.tween_property(first_person, "global_rotation", launch_rotation, 0.34)
+	launched.tween_property(first_person, "fov", 72.0, 0.34)
 	await launched.finished
 	killer.call("set_pose", 0.0)
 
-	# Track the entire fall outside the foliage, then watch the impact in snow.
+	# Track the fall from the elf's eyes, tumbling toward the snowy landing.
+	var camera_landing: Vector3 = landing + outward * 0.85 + Vector3.UP * 1.20
+	var fall_rotation: Vector3 = first_person.global_rotation
 	var fall := create_tween()
-	fall.tween_method(Callable(self, "_animate_fall").bind(original_elf, shot, edge, landing, shot_start, shot_end),
-		0.0, 1.0, 1.62).set_trans(Tween.TRANS_LINEAR)
+	fall.tween_method(Callable(self, "_animate_first_person_fall").bind(
+		original_elf, first_person, edge, landing, camera_edge, camera_landing, fall_rotation
+	), 0.0, 1.0, 1.62).set_trans(Tween.TRANS_LINEAR)
 	await fall.finished
 	original_elf.global_position = landing
 	original_elf.rotation = Vector3(0.0, original_elf.rotation.y, 1.53)
+	original_elf.show()
+	first_person.global_position = camera_landing
+	first_person.look_at(landing + Vector3.UP * 0.30)
+	first_person.fov = 78.0
 	_sound_at(world, landing + Vector3.UP * 0.20, -4.5)
 	SNOW.spawn(world, landing + Vector3.UP * 0.12, 42)
 	get_tree().call_group("makeshift_retro_fx", "pulse", 0.94, false)
 	await get_tree().create_timer(0.75, false).timeout
 
-	# Only now do we switch characters. The dead original elf stays below.
+	# Blackout hides the switch: the player wakes up controlling the villain.
 	var blackout := create_tween()
 	blackout.tween_property(shade, "color:a", 1.0, 0.67)
 	await blackout.finished
@@ -109,29 +124,40 @@ func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade:
 	player.rotation.y = _face_yaw(player.global_position, landing)
 	var head := player.get_node("Head") as Node3D
 	head.rotation.x = -0.37
-	player.call("reset_fall_tracking")
+	first_person.transform = camera_home_transform
+	first_person.fov = camera_home_fov
 	first_person.make_current()
+	player.call("reset_fall_tracking")
 	killer.queue_free()
-	shot.queue_free()
 	GameState.controlled_elf = &"villain"
 	GameState.begin_descent()
 	GameState.skin_color = &"villain"
 
-func _focus_on_killer(progress: float, shot: Camera3D, start: Vector3, closeup: Vector3, killer: Node3D) -> void:
-	shot.global_position = start.lerp(closeup, progress)
-	shot.fov = lerpf(63.0, 49.0, progress)
-	shot.look_at(killer.global_position + Vector3.UP * 0.72)
-
-func _animate_fall(progress: float, hero: Node3D, shot: Camera3D,
-	start: Vector3, landing: Vector3, camera_from: Vector3, camera_to: Vector3) -> void:
+func _animate_first_person_fall(
+	progress: float,
+	hero: Node3D,
+	camera: Camera3D,
+	start: Vector3,
+	landing: Vector3,
+	camera_from: Vector3,
+	camera_to: Vector3,
+	camera_rotation_start: Vector3
+) -> void:
 	var position: Vector3 = start.lerp(landing, progress)
-	# Gravity accelerates the drop; a small upward arc comes from the shove.
 	position.y = lerpf(start.y, landing.y, pow(progress, 1.8)) + sin(progress * PI) * 0.95
 	hero.global_position = position
 	hero.rotation.z = lerpf(0.82, 8.0, progress)
 	hero.rotation.x = sin(progress * PI) * 0.70
-	shot.global_position = camera_from.lerp(camera_to, progress * 0.88)
-	shot.look_at(position + Vector3.UP * 0.40)
+
+	var camera_position: Vector3 = camera_from.lerp(camera_to, progress)
+	camera_position.y = lerpf(camera_from.y, camera_to.y, pow(progress, 1.8)) + sin(progress * PI) * 1.25
+	camera.global_position = camera_position
+	var camera_rotation: Vector3 = camera_rotation_start
+	camera_rotation.x -= 0.62 * progress
+	camera_rotation.y += sin(progress * PI) * 0.48
+	camera_rotation.z += 2.45 * progress
+	camera.global_rotation = camera_rotation
+	camera.fov = lerpf(72.0, 84.0, progress)
 
 func _face_yaw(source: Vector3, target: Vector3) -> float:
 	var direction: Vector3 = target - source

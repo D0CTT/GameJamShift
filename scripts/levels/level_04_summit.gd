@@ -45,7 +45,7 @@ var tree_trunk_mesh: MeshInstance3D
 var tree_trunk_wear_material: ShaderMaterial
 var bark_chip_pool: Array[MeshInstance3D] = []
 var tree_damage_facing_angle: float = 0.0
-var sack: StaticBody3D
+var sack: SACK
 var tree: StaticBody3D
 var cinematic: bool = false
 var reveal_done: bool = false
@@ -57,6 +57,7 @@ var gate_arrival_animated: bool = false
 var summit_music: AudioStreamPlayer
 var summit_music_fade: Tween
 var _last_safe_ground: Vector3 = Vector3(0.0, 0.12, 8.0)
+var opening_dialogue_active: bool = false
 
 func _ready() -> void:
 	GameState.current_level = 4
@@ -86,9 +87,13 @@ func _ready() -> void:
 	if GameState.phase == GameState.Phase.DESCENT:
 		reveal_done = true
 		_set_descent_ui()
+		GameState.start_villain_music()
 	else:
-		objective.text = "MAKE/SHIFT CHRISTMAS"
-		_set_hint("The tree is already decorated. Follow the glowing spiral from the snow to Santa's sack at the very top!")
+		# No mostrar el rótulo MAKE/SHIFT CHRISTMAS al entrar al nivel.
+		objective.text = ""
+		opening_dialogue_active = true
+		_set_hint("What a beautiful Christmas tree! The sack of presents must be at the top!")
+		_finish_opening_dialogue.call_deferred()
 	_start_wind()
 	_start_summit_music()
 
@@ -1385,6 +1390,8 @@ func _physics_process(_delta: float) -> void:
 			LevelManager.travel_between.call_deferred(3, LEVEL_03)
 
 func _update_ascent_hint() -> void:
+	if opening_dialogue_active:
+		return
 	var target: Object = _looked_at()
 	if target == sack:
 		_set_hint("E: open Santa's sack at the top of the Christmas tree.")
@@ -1406,7 +1413,7 @@ func _update_descent_hint() -> void:
 		var punches: int = int(tree.get("punches"))
 		_set_hint("LEFT CLICK: CHOP THE TREE WITH YOUR FISTS! %d/7 punches" % punches)
 	else:
-		_set_hint("MAKE SHIT CHRISTMAS — punch the GIANT TREE until it falls. Destroy the presents; E to throw the sack.")
+		_set_hint("MAKE SHIT CHRISTMAS — punch the GIANT TREE until it falls. Destroy the presents.")
 
 func _looked_at() -> Object:
 	var cast := player.get_node("Head/Camera3D/InteractionRay") as RayCast3D
@@ -1417,12 +1424,21 @@ func _set_hint(message: String) -> void:
 	if hint.text != message:
 		hint.text = message
 
+func _finish_opening_dialogue() -> void:
+	await get_tree().create_timer(4.5, false).timeout
+	opening_dialogue_active = false
+	if is_inside_tree() and GameState.phase == GameState.Phase.ASCENT and not cinematic:
+		_update_ascent_hint()
+
 func begin_revelation() -> void:
 	if cinematic or reveal_done or GameState.phase != GameState.Phase.ASCENT:
 		return
 	cinematic = true
+	opening_dialogue_active = false
 	player.set_controls_enabled(false)
 	_set_hint("")
+	# La música tranquila se corta antes del empujón y deja la caída en silencio.
+	_stop_summit_music(true)
 	# The player reaches the sack, then the pursuer appears behind him.
 	# No half-burning face or split skull: the truth is a SECOND elf.
 	_release_hero_item_before_takeover()
@@ -1438,7 +1454,6 @@ func begin_revelation() -> void:
 	add_child(swap)
 	await swap.play(self, player, camera, fade)
 	# The character swap has actually happened inside takeover.play().
-	_stop_summit_music()
 	swap.queue_free()
 	GameState.current_level = 4
 	reveal_done = true
@@ -1448,6 +1463,13 @@ func begin_revelation() -> void:
 	fadein.tween_property(fade, "color:a", 0.0, 0.95).set_trans(Tween.TRANS_SINE)
 	await fadein.finished
 	fade.hide()
+
+	# Tras despertar como villano, la cámara muestra en primera persona cómo
+	# recoge y arroja el saco de Santa. La música de caos entra al terminar.
+	player.set_controls_enabled(false)
+	if is_instance_valid(sack) and not sack.thrown:
+		await sack.throw_for_cinematic(player)
+	GameState.start_villain_music()
 	player.set_controls_enabled(true)
 	cinematic = false
 
@@ -1501,7 +1523,7 @@ func begin_tree_collapse() -> void:
 func _set_descent_ui() -> void:
 	objective.text = "MAKE SHIT CHRISTMAS"
 	objective.add_theme_color_override("font_color", Color(1.0, 0.19, 0.23))
-	_set_hint("A NEW ELF. A NEW MISSION. E: throw the sack; LEFT CLICK: chop the tree and smash gifts.")
+	_set_hint("A NEW ELF. A NEW MISSION. LEFT CLICK: chop the tree and smash gifts.")
 	# The fully decorated presents remain breakable during the descent.
 	for gift in gifts:
 		gift.call("_refresh_marker")
