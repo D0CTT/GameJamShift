@@ -1,5 +1,6 @@
 [gd_scene format=3 uid="uid://iuq0okrsqhf5"]
 
+[ext_resource type="Script" path="res://scripts/components/surface_footsteps.gd" id="surface_steps"]
 [ext_resource type="Script" uid="uid://dti2sgyggy42n" path="res://scripts/levels/level_04_summit.gd" id="1_script"]
 [ext_resource type="PackedScene" uid="uid://o4i8647lr7b0" path="res://scenes/player/player.tscn" id="2_player"]
 [ext_resource type="PackedScene" path="res://scenes/art/level_01/snowfall.tscn" id="3_snow"]
@@ -55,3 +56,8 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(0, 0, 0, 0)
+
+[node name="SurfaceFootsteps" type="Node3D" parent="."]
+script = ExtResource("surface_steps")
+target_path = NodePath("../Player")
+area = 1

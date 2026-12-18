@@ -77,6 +77,10 @@ var exit_sealing: bool = false
 var look_back_face: Node3D
 var look_back_flash: ColorRect
 var screamer_video: VideoStreamPlayer
+var thought_panel: PanelContainer
+var thought_label: Label
+var thought_tween: Tween
+var thought_serial: int = 0
 
 func _ready() -> void:
 	GameState.current_level = 3
@@ -98,7 +102,9 @@ func _ready() -> void:
 	_prepare_pursuer_laugh()
 	_prepare_chain_sfx()
 	_build_chain_prompt()
+	_build_thought_subtitles()
 	_build_screamer_video()
+	objective.text = "" # No static MAKESHIFT label during gameplay.
 	# The exit is closed during the chase and open on the return trip.
 	prepare_travel_arrival()
 
@@ -144,6 +150,8 @@ func get_travel_items() -> Node3D:
 	return $WorldItems
 
 func prepare_travel_arrival() -> void:
+	objective.text = ""
+	_hide_elf_thought()
 	leaving = false
 	exit_sealing = false
 	if GameState.phase == GameState.Phase.DESCENT:
@@ -156,8 +164,7 @@ func prepare_travel_arrival() -> void:
 		# The fallen pursuer is now the playable villain: no duplicate body.
 		if GameState.controlled_elf == &"villain":
 			pursuer.hide()
-		objective.text = "MAKE SHIT CHRISTMAS"
-		objective.add_theme_color_override("font_color", Color(1.0, 0.23, 0.26))
+		objective.text = ""
 		_update_descent_hint()
 	elif GameState.level_03_completed:
 		_stop_chase_music(0.0)
@@ -196,14 +203,7 @@ func _physics_process(delta: float) -> void:
 				_advance_pursuer(delta)
 			var chain_near := _near_chain()
 			_update_chain_prompt(chain_near)
-			if chain_near:
-				hint.text = ""
-			elif p.z < SHELF_Z:
-				hint.text = "La puerta sigue cerrada."
-			elif p.z < -43.0:
-				hint.text = "Hay una salida entre la nieve."
-			else:
-				hint.text = ""
+			hint.text = "" # The chain panel handles the only timed input instruction.
 		Stage.ESCAPED:
 			_update_chain_prompt(false)
 			# Walk a few steps past the arch before the gate slams behind.
@@ -247,8 +247,8 @@ func _build_chain_prompt() -> void:
 	chain_prompt.visible = false
 	chain_prompt.pivot_offset = Vector2(238.0, 100.0)
 	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color(0.035, 0.044, 0.059, 0.90)
-	frame.border_color = Color(0.77, 0.39, 0.19, 0.95)
+	frame.bg_color = Color(0.047, 0.11, 0.084, 0.93)
+	frame.border_color = Color(0.73, 0.59, 0.35, 0.95)
 	frame.set_border_width_all(2)
 	frame.set_corner_radius_all(13)
 	frame.set_content_margin_all(15)
@@ -261,25 +261,25 @@ func _build_chain_prompt() -> void:
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chain_prompt.add_child(content)
 	var heading := Label.new()
-	heading.text = "¡LEVANTA EL PORTÓN!"
+	heading.text = "RAISE THE GATE"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	heading.add_theme_font_size_override("font_size", 24)
-	heading.add_theme_color_override("font_color", Color(1.0, 0.87, 0.70))
+	heading.add_theme_color_override("font_color", Color(0.92, 0.77, 0.45))
 	content.add_child(heading)
 	var instruction := HBoxContainer.new()
 	instruction.alignment = BoxContainer.ALIGNMENT_CENTER
 	instruction.add_theme_constant_override("separation", 18)
 	content.add_child(instruction)
 	var left_note := Label.new()
-	left_note.text = "PULSA"
+	left_note.text = "PRESS"
 	left_note.add_theme_font_size_override("font_size", 19)
 	left_note.add_theme_color_override("font_color", Color(0.88, 0.91, 0.95))
 	instruction.add_child(left_note)
 	var key_panel := PanelContainer.new()
 	key_panel.custom_minimum_size = Vector2(88, 70)
 	var key_style := StyleBoxFlat.new()
-	key_style.bg_color = Color(0.90, 0.76, 0.48)
-	key_style.border_color = Color(1.0, 0.95, 0.78)
+	key_style.bg_color = Color(0.21, 0.34, 0.27)
+	key_style.border_color = Color(0.92, 0.77, 0.45)
 	key_style.set_border_width_all(3)
 	key_style.set_corner_radius_all(9)
 	key_panel.add_theme_stylebox_override("panel", key_style)
@@ -289,10 +289,10 @@ func _build_chain_prompt() -> void:
 	chain_prompt_key.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	chain_prompt_key.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	chain_prompt_key.add_theme_font_size_override("font_size", 45)
-	chain_prompt_key.add_theme_color_override("font_color", Color(0.09, 0.09, 0.10))
+	chain_prompt_key.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
 	key_panel.add_child(chain_prompt_key)
 	var right_note := Label.new()
-	right_note.text = "AHORA"
+	right_note.text = "TO PULL"
 	right_note.add_theme_font_size_override("font_size", 19)
 	right_note.add_theme_color_override("font_color", Color(0.88, 0.91, 0.95))
 	instruction.add_child(right_note)
@@ -309,7 +309,7 @@ func _build_chain_prompt() -> void:
 	bar_bg.set_corner_radius_all(5)
 	chain_prompt_progress.add_theme_stylebox_override("background", bar_bg)
 	var bar_fill := StyleBoxFlat.new()
-	bar_fill.bg_color = Color(0.95, 0.43, 0.19)
+	bar_fill.bg_color = Color(0.65, 0.19, 0.22)
 	bar_fill.set_corner_radius_all(5)
 	chain_prompt_progress.add_theme_stylebox_override("fill", bar_fill)
 	progress_row.add_child(chain_prompt_progress)
@@ -339,6 +339,39 @@ func _update_chain_prompt(show_prompt: bool, pulled: bool = false) -> void:
 		chain_prompt.scale = Vector2(1.075, 1.075)
 		chain_prompt_tween = create_tween()
 		chain_prompt_tween.tween_property(chain_prompt, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+# Same restrained gold/evergreen subtitle style used in Level 1.
+func _build_thought_subtitles() -> void:
+	thought_panel = preload("res://scripts/ui/dialogue_style.gd").build($Overlay, "ElfThoughts", "ELF")
+	thought_label = thought_panel.get_node("Content/Line") as Label
+
+
+func _hide_elf_thought() -> void:
+	thought_serial += 1
+	if is_instance_valid(thought_tween):
+		thought_tween.kill()
+	if is_instance_valid(thought_panel):
+		thought_panel.hide()
+
+func _show_elf_thought(line: String, hold: float = 2.4) -> void:
+	if not is_instance_valid(thought_panel):
+		return
+	_hide_elf_thought()
+	thought_serial += 1
+	var serial: int = thought_serial
+	thought_label.text = line
+	var speaker := thought_panel.get_node("Content/Speaker") as Label
+	speaker.text = "???" if GameState.controlled_elf == &"villain" else "ELF"
+	thought_panel.modulate.a = 0.0
+	thought_panel.show()
+	thought_tween = create_tween()
+	thought_tween.tween_property(thought_panel, "modulate:a", 1.0, 0.19)
+	thought_tween.tween_interval(hold)
+	thought_tween.tween_property(thought_panel, "modulate:a", 0.0, 0.28)
+	thought_tween.tween_callback(func() -> void:
+		if serial == thought_serial and is_instance_valid(thought_panel):
+			thought_panel.hide()
+	)
 
 func _near_chain() -> bool:
 	var p := player.global_position
@@ -375,7 +408,8 @@ func _try_pull_chain(key: Key) -> void:
 
 func _finish_chain_escape() -> void:
 	stage = Stage.IMPACT
-	hint.text = "¡LA ESCALERA ESTÁ ABIERTA!"
+	hint.text = ""
+	_show_elf_thought("It's open. I have to get out of here!", 2.0)
 	_update_chain_prompt(false)
 	_set_exit_gate_open(true, true)
 	_stop_chase_music(0.35)
@@ -393,7 +427,7 @@ func _seal_gate_and_enter_summit() -> void:
 	exit_sealing = true
 	player.call("set_controls_enabled", false)
 	player.velocity = Vector3.ZERO
-	hint.text = "¡EL PORTÓN SE CIERRA DETRÁS DE TI!"
+	hint.text = ""
 	if is_instance_valid(exit_door_tween):
 		exit_door_tween.kill()
 	# Let the player turn their head toward the gate before it falls.
@@ -433,6 +467,8 @@ func _build_screamer_video() -> void:
 
 
 func _reset_chase() -> void:
+	_hide_elf_thought()
+	objective.text = ""
 	if is_instance_valid(screamer_video):
 		screamer_video.stop()
 		screamer_video.hide()
@@ -477,6 +513,7 @@ func _reveal_shadow() -> void:
 	await _aim_at(Vector3(0, TRACK.trail_height(-11.0) + 0.85, -11.0), 0.42).finished
 	stage = Stage.CHASE
 	hint.text = ""
+	_show_elf_thought("I can't look back. I have to keep moving!", 2.7)
 	_start_chase_music()
 	next_laugh_in = 1.15
 	player.call("set_controls_enabled", true)
@@ -622,7 +659,7 @@ func _snowmen_remaining() -> int:
 
 func _update_descent_hint() -> void:
 	var remaining := _snowmen_remaining()
-	hint.text = "Return to the cabin below." if remaining == 0 else tr("Destroy the snowmen · %d/%d · Left click") % [track.snowmen.size() - remaining, track.snowmen.size()]
+	hint.text = "" # Return is communicated by the scene, not an objective banner.
 
 func _travel(level_number: int, scene_path: String) -> void:
 	_stop_chase_music(0.16)
@@ -722,7 +759,7 @@ func _build_exit_gate() -> void:
 		Vector3(0, ground_y + 3.23, EXIT_GATE_Z + 0.42), frost)
 	exit_sign = Label3D.new()
 	exit_sign.name = "ExitDirectionSign"
-	exit_sign.text = "SALIDA"
+	exit_sign.text = "EXIT"
 	exit_sign.font_size = 44
 	exit_sign.pixel_size = 0.008
 	exit_sign.outline_size = 9
@@ -739,7 +776,7 @@ func _set_exit_gate_open(open_gate: bool, animate: bool) -> void:
 		exit_door_tween.kill()
 	exit_gate_open = open_gate
 	if is_instance_valid(exit_sign):
-		exit_sign.text = "SALIDA"
+		exit_sign.text = "EXIT"
 	# Raising the panel, not rotating it. Keep the collision until fully lifted.
 	exit_door.rotation = Vector3.ZERO
 	if open_gate:

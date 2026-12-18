@@ -27,6 +27,7 @@ var hooks: Array[StaticBody3D] = []
 var mounted_stockings: Array[DESTRUCTIBLE] = []
 var destructibles: Array[DESTRUCTIBLE] = []
 var front_lanterns: Array[OmniLight3D] = []
+var ambient_sconces: Array[OmniLight3D] = []
 
 func _ready() -> void:
 	for index in range(3):
@@ -39,6 +40,8 @@ func _ready() -> void:
 	destructibles.append($DescentProps/Cookies as DESTRUCTIBLE)
 	front_lanterns.append($Shell/FrontLantern0 as OmniLight3D)
 	front_lanterns.append($Shell/FrontLantern1 as OmniLight3D)
+	ambient_sconces.append($InteriorMakeover/WarmSconceLeft as OmniLight3D)
+	ambient_sconces.append($InteriorMakeover/WarmSconceRight as OmniLight3D)
 
 func make_mounted_stocking(index: int, _world_position: Vector3, _appearance_index: int = -1) -> DESTRUCTIBLE:
 	# Reuse the pre-authored, editable model instead of generating another one.
@@ -53,6 +56,9 @@ func make_mounted_stocking(index: int, _world_position: Vector3, _appearance_ind
 func set_cabin_lighting(active: bool) -> void:
 	inside_light.light_energy = 1.3 if active else 0.11
 	evidence_light.light_energy = 1.15 if active else 0.12
+	for sconce in ambient_sconces:
+		if is_instance_valid(sconce):
+			sconce.light_energy = 0.72 if active else 0.035
 	for lamp in front_lanterns:
 		if is_instance_valid(lamp):
 			lamp.light_energy = 1.0 if active else 0.75

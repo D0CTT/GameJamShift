@@ -13,7 +13,7 @@ var controlled_elf: StringName = &"hero"  # Changed only after the level 4 murde
 var destroyed_objects: Dictionary = {}
 var cabin_flags: Dictionary = {} # Level 02 ascension state; retained on the way back.
 
-const VILLAIN_MUSIC_TRACK = preload("res://assets/audio/music/rudolph_boss.ogg")
+const VILLAIN_MUSIC_TRACK = preload("res://assets/audio/music/villain_descent_metal.ogg")
 const MUSIC_SETTINGS_PATH := "user://makeshift_menu.cfg"
 var villain_music: AudioStreamPlayer
 var villain_music_fade: Tween

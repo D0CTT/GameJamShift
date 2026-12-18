@@ -9,8 +9,8 @@ var menu_music: AudioStreamPlayer
 
 const COPY := {
 	"en": {
-		"title": "MAKESHIFT CHRISTMAS",
-		"subtitle": "Improvise Christmas. Then destroy it.",
+		"title": "MAKESHIFT\nCHRISTMAS",
+		"subtitle": "",
 		"play": "PLAY",
 		"continue": "CONTINUE",
 		"settings": "SETTINGS",
@@ -28,8 +28,8 @@ const COPY := {
 		"missing_scene": "Start scene not found: %s"
 	},
 	"es": {
-		"title": "MAKE/SHIFT CHRISTMAS",
-		"subtitle": "Improvisa la Navidad. Luego destrúyela.",
+		"title": "MAKESHIFT\nCHRISTMAS",
+		"subtitle": "",
 		"play": "JUGAR",
 		"continue": "CONTINUAR",
 		"settings": "AJUSTES",
@@ -48,14 +48,16 @@ const COPY := {
 	}
 }
 
-@onready var title_label: Label = $Content/RootHBox/MenuColumn/Title
-@onready var subtitle_label: Label = $Content/RootHBox/MenuColumn/Subtitle
-@onready var play_button: Button = $Content/RootHBox/MenuColumn/Buttons/PlayButton
-@onready var continue_button: Button = $Content/RootHBox/MenuColumn/Buttons/ContinueButton
-@onready var settings_button: Button = $Content/RootHBox/MenuColumn/Buttons/SettingsButton
-@onready var exit_button: Button = $Content/RootHBox/MenuColumn/Buttons/ExitButton
-@onready var hint_label: Label = $Content/RootHBox/MenuColumn/Hint
-@onready var status_label: Label = $Content/RootHBox/MenuColumn/Status
+@onready var menu_frame: PanelContainer = $Content/RootHBox/MenuFrame
+@onready var menu_column: VBoxContainer = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn
+@onready var title_label: Label = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Title
+@onready var subtitle_label: Label = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Subtitle
+@onready var play_button: Button = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Buttons/PlayButton
+@onready var continue_button: Button = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Buttons/ContinueButton
+@onready var settings_button: Button = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Buttons/SettingsButton
+@onready var exit_button: Button = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Buttons/ExitButton
+@onready var hint_label: Label = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Hint
+@onready var status_label: Label = $Content/RootHBox/MenuFrame/MenuPadding/MenuColumn/Status
 @onready var settings_panel: Control = $SettingsLayer/SettingsPanel
 @onready var settings_card: PanelContainer = $SettingsLayer/SettingsPanel/SettingsCenter/SettingsCard
 @onready var settings_title: Label = $SettingsLayer/SettingsPanel/SettingsCenter/SettingsCard/SettingsMargin/SettingsVBox/SettingsTitle
@@ -96,58 +98,94 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_close_settings()
 
+# La interfaz de la izquierda se mantiene dentro de una tarjeta compacta para
+# preservar el plano del trineo del fondo, incluso a 1920x1080.
 func _setup_styles() -> void:
-	var title_color := Color(0.95, 0.97, 1.0)
-	var subtitle_color := Color(0.72, 0.81, 0.93)
-	title_label.add_theme_font_size_override("font_size", 34)
-	title_label.add_theme_color_override("font_color", title_color)
-	title_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.72))
-	title_label.add_theme_constant_override("shadow_offset_x", 2)
-	title_label.add_theme_constant_override("shadow_offset_y", 2)
-	subtitle_label.add_theme_font_size_override("font_size", 18)
-	subtitle_label.add_theme_color_override("font_color", subtitle_color)
-	hint_label.add_theme_color_override("font_color", Color(0.70, 0.78, 0.88, 0.85))
-	status_label.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 0.88))
+	var gold := Color(0.93, 0.78, 0.44)
+	var ivory := Color(0.96, 0.94, 0.84)
+	var frame_style := StyleBoxFlat.new()
+	frame_style.bg_color = Color(0.025, 0.075, 0.063, 0.91)
+	frame_style.border_color = Color(0.73, 0.55, 0.27, 0.66)
+	frame_style.set_border_width_all(1)
+	frame_style.border_width_left = 3
+	frame_style.set_corner_radius_all(16)
+	frame_style.shadow_color = Color(0.0, 0.0, 0.0, 0.54)
+	frame_style.shadow_size = 21
+	frame_style.shadow_offset = Vector2(5, 7)
+	menu_frame.add_theme_stylebox_override("panel", frame_style)
+	title_label.text = ""
+	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	subtitle_label.hide()
+	hint_label.hide()
+	status_label.add_theme_font_size_override("font_size", 16)
+	status_label.add_theme_color_override("font_color", Color(0.76, 0.83, 0.74, 0.95))
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for button in [play_button, continue_button, settings_button, exit_button, back_button]:
 		_style_button(button)
 	var card_style := StyleBoxFlat.new()
-	card_style.bg_color = Color(0.05, 0.08, 0.13, 0.88)
-	card_style.border_color = Color(0.76, 0.84, 0.96, 0.42)
-	card_style.set_border_width_all(1)
-	card_style.set_corner_radius_all(8)
+	card_style.bg_color = Color(0.025, 0.075, 0.063, 0.97)
+	card_style.border_color = Color(0.73, 0.55, 0.27, 0.72)
+	card_style.set_border_width_all(2)
+	card_style.set_corner_radius_all(14)
+	card_style.shadow_color = Color(0, 0, 0, 0.58)
+	card_style.shadow_size = 20
 	settings_card.add_theme_stylebox_override("panel", card_style)
 	for label in [settings_title, language_label, music_label, sfx_label]:
-		label.add_theme_color_override("font_color", title_color)
+		label.add_theme_color_override("font_color", ivory)
 	settings_title.add_theme_font_size_override("font_size", 28)
-	fullscreen_check.add_theme_color_override("font_color", title_color)
+	settings_title.add_theme_color_override("font_color", gold)
+	fullscreen_check.add_theme_color_override("font_color", ivory)
 	for slider in [music_slider, sfx_slider]:
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_refresh_menu_layout()
+	get_viewport().size_changed.connect(_refresh_menu_layout)
+
+func _refresh_menu_layout() -> void:
+	# Tamaño natural del archivo del logo: relación 2048x682. En 1080p
+	# ocupa la anchura del panel, sin invadir el vuelo de Santa a la derecha.
+	var view_width: float = get_viewport().get_visible_rect().size.x
+	var logo_width: float = clampf(view_width - 180.0, 320.0, 540.0)
+	title_label.custom_minimum_size = Vector2(logo_width, logo_width * 682.0 / 2048.0)
+	menu_column.custom_minimum_size = Vector2(logo_width, 0.0)
+	var font_size: int = 22 if view_width >= 1100.0 else 19
+	for button in [play_button, continue_button, settings_button, exit_button]:
+		button.add_theme_font_size_override("font_size", font_size)
 
 func _style_button(button: Button) -> void:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.custom_minimum_size = Vector2(0, 52)
-	button.add_theme_font_size_override("font_size", 24)
-	button.add_theme_color_override("font_color", Color(0.96, 0.98, 1.0))
-	button.add_theme_color_override("font_hover_color", Color(1, 1, 1))
-	button.add_theme_color_override("font_pressed_color", Color(0.98, 0.98, 1.0))
-	button.add_theme_color_override("font_focus_color", Color(1, 1, 1))
-	button.add_theme_color_override("font_disabled_color", Color(0.55, 0.60, 0.68, 0.9))
+	button.custom_minimum_size = Vector2(0, 55)
+	button.add_theme_font_size_override("font_size", 22)
+	button.add_theme_color_override("font_color", Color(0.97, 0.94, 0.83))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.91, 0.64))
+	button.add_theme_color_override("font_pressed_color", Color(1.0, 0.94, 0.79))
+	button.add_theme_color_override("font_focus_color", Color(1.0, 0.94, 0.79))
+	button.add_theme_color_override("font_disabled_color", Color(0.57, 0.63, 0.59, 0.70))
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.02, 0.04, 0.08, 0.12)
-	normal.border_color = Color(0.80, 0.88, 1.0, 0.16)
-	normal.set_border_width_all(0)
-	normal.content_margin_left = 12
-	normal.content_margin_top = 10
-	normal.content_margin_bottom = 10
+	normal.bg_color = Color(0.045, 0.15, 0.12, 0.87)
+	normal.border_color = Color(0.38, 0.54, 0.41, 0.56)
+	normal.set_border_width_all(1)
+	normal.border_width_left = 4
+	normal.set_corner_radius_all(8)
+	normal.content_margin_left = 22
+	normal.content_margin_right = 12
+	normal.content_margin_top = 8
+	normal.content_margin_bottom = 8
 	var hover: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.08, 0.14, 0.24, 0.62)
-	hover.border_color = Color(0.93, 0.97, 1.0, 0.55)
-	hover.set_border_width_all(1)
+	hover.bg_color = Color(0.14, 0.28, 0.19, 0.98)
+	hover.border_color = Color(0.95, 0.76, 0.37, 0.93)
+	hover.border_width_left = 5
 	var pressed: StyleBoxFlat = hover.duplicate() as StyleBoxFlat
-	pressed.bg_color = Color(0.13, 0.19, 0.29, 0.88)
+	pressed.bg_color = Color(0.30, 0.14, 0.11, 0.99)
 	var focus: StyleBoxFlat = hover.duplicate() as StyleBoxFlat
+	focus.draw_center = false
+	focus.set_border_width_all(2)
+	focus.border_width_left = 5
 	var disabled: StyleBoxFlat = normal.duplicate() as StyleBoxFlat
-	disabled.bg_color = Color(0.02, 0.04, 0.08, 0.05)
+	disabled.bg_color = Color(0.035, 0.09, 0.078, 0.55)
+	disabled.border_color = Color(0.25, 0.34, 0.28, 0.35)
+	if button == exit_button:
+		normal.bg_color = Color(0.17, 0.065, 0.065, 0.82)
+		normal.border_color = Color(0.59, 0.21, 0.20, 0.60)
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", pressed)
@@ -161,8 +199,8 @@ func _build_language_option() -> void:
 
 func _apply_texts() -> void:
 	var t: Dictionary = COPY.get(locale, COPY["en"])
-	title_label.text = t["title"]
-	subtitle_label.text = t["subtitle"]
+	title_label.text = ""
+	subtitle_label.text = ""
 	play_button.text = t["play"]
 	continue_button.text = t["continue"]
 	settings_button.text = t["settings"]
@@ -174,7 +212,10 @@ func _apply_texts() -> void:
 	fullscreen_check.text = t["fullscreen"]
 	back_button.text = t["back"]
 	hint_label.text = t["hint"]
-	status_label.text = t["has_save"] if continue_button.disabled == false else t["no_save"]
+	# El botón deshabilitado ya comunica que no existe guardado; no repetir
+	# una línea gris bajo el menú que compite visualmente con el logo.
+	status_label.text = t["has_save"] if not continue_button.disabled else ""
+	status_label.visible = not continue_button.disabled
 
 func _load_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -241,6 +282,7 @@ func _on_play_pressed() -> void:
 		return
 	if not ResourceLoader.exists(START_SCENE):
 		status_label.text = COPY[locale]["missing_scene"] % START_SCENE
+		status_label.show()
 		return
 	# A new game must not inherit the previous villain phase or parked levels.
 	LevelManager.clear_travel_cache()
@@ -307,6 +349,7 @@ func _on_play_pressed() -> void:
 		explosion.queue_free()
 		$Content.show()
 		status_label.text = COPY[locale]["missing_scene"] % START_SCENE
+		status_label.show()
 		for button in [play_button, continue_button, settings_button, exit_button]:
 			button.disabled = false
 		if is_instance_valid(menu_music):
@@ -317,6 +360,7 @@ func _on_continue_pressed() -> void:
 	if continue_button.disabled:
 		return
 	status_label.text = COPY[locale]["loading"]
+	status_label.show()
 	get_tree().change_scene_to_file(save_scene_path)
 
 func _on_exit_pressed() -> void:

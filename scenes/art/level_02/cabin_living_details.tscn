@@ -1,0 +1,201 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.23, 0.125, 0.085, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_lightwood"]
+albedo_color = Color(0.4, 0.25, 0.15, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_gold"]
+albedo_color = Color(0.8, 0.59, 0.22, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_red"]
+albedo_color = Color(0.64, 0.1, 0.13, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_green"]
+albedo_color = Color(0.12, 0.28, 0.18, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_paint"]
+albedo_color = Color(0.1, 0.15, 0.19, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_amber"]
+albedo_color = Color(0.98, 0.65, 0.29, 1)
+roughness = 0.86
+emission_enabled = true
+emission = Color(0.98, 0.60, 0.20, 1)
+emission_energy_multiplier = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_wax"]
+albedo_color = Color(0.9, 0.83, 0.69, 1)
+roughness = 0.86
+
+[sub_resource type="BoxMesh" id="Mesh001"]
+size = Vector3(7.44, 0.145, 0.16)
+material = SubResource("Mat_wood")
+
+[sub_resource type="BoxMesh" id="Mesh002"]
+size = Vector3(0.085, 0.18, 7.05)
+material = SubResource("Mat_wood")
+
+[sub_resource type="BoxMesh" id="Mesh003"]
+size = Vector3(0.075, 0.085, 7.05)
+material = SubResource("Mat_lightwood")
+
+[sub_resource type="BoxMesh" id="Mesh004"]
+size = Vector3(0.07, 0.38, 0.2)
+material = SubResource("Mat_wood")
+
+[sub_resource type="BoxMesh" id="Mesh005"]
+size = Vector3(0.33, 0.06, 0.1)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Mesh006"]
+size = Vector3(0.085, 0.17, 0.085)
+material = SubResource("Mat_wax")
+
+[sub_resource type="SphereMesh" id="Mesh007"]
+radius = 0.048
+height = 0.096
+radial_segments = 8
+rings = 4
+material = SubResource("Mat_amber")
+
+[sub_resource type="BoxMesh" id="Mesh008"]
+size = Vector3(0.12, 0.97, 1.03)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Mesh009"]
+size = Vector3(0.135, 0.82, 0.86)
+material = SubResource("Mat_paint")
+
+[sub_resource type="BoxMesh" id="Mesh010"]
+size = Vector3(0.14, 0.14, 0.2)
+material = SubResource("Mat_wax")
+
+[sub_resource type="BoxMesh" id="Mesh011"]
+size = Vector3(0.1, 0.39, 0.27)
+material = SubResource("Mat_green")
+
+[sub_resource type="BoxMesh" id="Mesh012"]
+size = Vector3(0.14, 0.055, 0.83)
+material = SubResource("Mat_wax")
+
+[sub_resource type="BoxMesh" id="Mesh013"]
+size = Vector3(0.42, 0.1, 0.72)
+material = SubResource("Mat_lightwood")
+
+[sub_resource type="BoxMesh" id="Mesh014"]
+size = Vector3(0.15, 0.23, 0.09)
+material = SubResource("Mat_red")
+
+[sub_resource type="BoxMesh" id="Mesh015"]
+size = Vector3(0.15, 0.28, 0.09)
+material = SubResource("Mat_green")
+
+[sub_resource type="BoxMesh" id="Mesh016"]
+size = Vector3(0.15, 0.19, 0.09)
+material = SubResource("Mat_gold")
+
+[node name="CabinLivingDetails" type="Node3D"]
+
+[node name="CeilingCrossbeam1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh001")
+position = Vector3(0.0, 2.95, -5.85)
+
+[node name="CeilingCrossbeam2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh001")
+position = Vector3(0.0, 2.95, -8.2)
+
+[node name="CeilingCrossbeam3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh001")
+position = Vector3(0.0, 2.95, -10.65)
+
+[node name="WallLowSkirting4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh002")
+position = Vector3(-3.765, 0.23, -7.48)
+
+[node name="WallHighSkirting5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh003")
+position = Vector3(-3.765, 2.75, -7.48)
+
+[node name="WallLowSkirting6" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh002")
+position = Vector3(3.765, 0.23, -7.48)
+
+[node name="WallHighSkirting7" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh003")
+position = Vector3(3.765, 2.75, -7.48)
+
+[node name="SconcePlate8" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh004")
+position = Vector3(3.7, 1.76, -5.5)
+
+[node name="SconceArm9" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh005")
+position = Vector3(3.5, 1.64, -5.5)
+
+[node name="SconceCandle10" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh006")
+position = Vector3(3.38, 1.77, -5.5)
+
+[node name="SconceFlame11" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh007")
+position = Vector3(3.38, 1.91, -5.5)
+
+[node name="SconcePlate12" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh004")
+position = Vector3(3.7, 1.76, -9.9)
+
+[node name="SconceArm13" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh005")
+position = Vector3(3.5, 1.64, -9.9)
+
+[node name="SconceCandle14" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh006")
+position = Vector3(3.38, 1.77, -9.9)
+
+[node name="SconceFlame15" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh007")
+position = Vector3(3.38, 1.91, -9.9)
+
+[node name="PortraitFrame16" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh008")
+position = Vector3(3.71, 1.8, -8.07)
+
+[node name="PortraitMat17" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh009")
+position = Vector3(3.64, 1.8, -8.07)
+
+[node name="PortraitMoon18" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh010")
+position = Vector3(3.565, 1.97, -8.36)
+
+[node name="PortraitPine19" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh011")
+position = Vector3(3.558, 1.63, -7.87)
+
+[node name="PortraitSnow20" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh012")
+position = Vector3(3.55, 1.45, -8.07)
+
+[node name="CottageShelf21" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh013")
+position = Vector3(3.43, 1.25, -7.02)
+
+[node name="ShelfBook022" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh014")
+position = Vector3(3.4, 1.42, -7.19)
+
+[node name="ShelfBook123" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh015")
+position = Vector3(3.41, 1.45, -7.04)
+
+[node name="ShelfBook224" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh016")
+position = Vector3(3.41, 1.39, -6.89)

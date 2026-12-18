@@ -74,14 +74,14 @@ mesh = SubResource("Sub0006")
 position = Vector3(0.0, 0.01, -18.0)
 
 [node name="InvisibleSideBarrier-1" type="StaticBody3D" parent="."]
-position = Vector3(-4.05, 1.7, -5.7)
+position = Vector3(-4.55, 1.7, -5.7)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="InvisibleSideBarrier-1"]
 shape = SubResource("Sub0007")
 position = Vector3(0.0, 0.0, 0.0)
 
 [node name="InvisibleSideBarrier1" type="StaticBody3D" parent="."]
-position = Vector3(4.05, 1.7, -5.7)
+position = Vector3(4.55, 1.7, -5.7)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="InvisibleSideBarrier1"]
 shape = SubResource("Sub0007")
@@ -791,30 +791,6 @@ scale = Vector3(0.55, 0.55, 0.55)
 
 [node name="SnowRock4" parent="." instance=ExtResource("ext2")]
 position = Vector3(-2.879019, 0.0, -2.0)
-scale = Vector3(0.75, 0.75, 0.75)
-
-[node name="SnowRock5" parent="." instance=ExtResource("ext2")]
-position = Vector3(2.811176, 0.0, -4.0)
-scale = Vector3(0.95, 0.95, 0.95)
-
-[node name="SnowRock6" parent="." instance=ExtResource("ext2")]
-position = Vector3(-3.264705, 0.0, -6.0)
-scale = Vector3(0.55, 0.55, 0.55)
-
-[node name="SnowRock7" parent="." instance=ExtResource("ext2")]
-position = Vector3(3.059836, 0.0, -8.0)
-scale = Vector3(0.75, 0.75, 0.75)
-
-[node name="SnowRock8" parent="." instance=ExtResource("ext2")]
-position = Vector3(-2.733785, 0.0, -10.0)
-scale = Vector3(0.95, 0.95, 0.95)
-
-[node name="SnowRock9" parent="." instance=ExtResource("ext2")]
-position = Vector3(3.328477, 0.0, -12.0)
-scale = Vector3(0.55, 0.55, 0.55)
-
-[node name="SnowRock10" parent="." instance=ExtResource("ext2")]
-position = Vector3(-3.352455, 0.0, -14.0)
 scale = Vector3(0.75, 0.75, 0.75)
 
 [node name="ExteriorRain" type="GPUParticles3D" parent="."]

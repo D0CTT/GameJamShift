@@ -18,6 +18,13 @@ func interact_with_player(player: Node) -> void:
 
 
 func set_carried() -> void:
+	# Some pickups (the cabin key) begin hidden with layer 0. When they
+	# become available later, remember their NEW collision layer before
+	# disabling it in the player's hands. Otherwise Q restores layer 0
+	# and E can never pick them up again.
+	if original_layer == 0 and collision_layer != 0:
+		original_layer = collision_layer
+		original_mask = collision_mask
 	available = false
 	# El objeto no bloquea ni el cuerpo del jugador ni su RayCast.
 	collision_layer = 0
@@ -32,5 +39,8 @@ func set_placed() -> void:
 
 func set_returned() -> void:
 	available = true
-	collision_layer = original_layer
+	# Some pickups (the hidden key) begin with collision layer 0. Never
+	# return a released object with no interaction layer.
+	collision_layer = original_layer if original_layer != 0 else 1
 	collision_mask = original_mask
+	show()

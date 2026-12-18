@@ -12,6 +12,8 @@ const LEVEL_03 := "res://scenes/levels/level_03/level_03_chase.tscn"
 const TAKEOVER = preload("res://scripts/levels/summit_elf_takeover.gd")
 const ENTRY_TORCH = preload("res://scripts/components/level03_torch.gd")
 const CALM_CHRISTMAS_TRACK = preload("res://assets/audio/music/level04_navidad_en_paz.ogg")
+const VILLAIN_TITLE_IMAGE = preload("res://assets/ui/make_shit_christmas.png")
+const VILLAIN_TITLE_LAUGH: AudioStream = preload("res://assets/audio/boss/elf_evil_laugh.wav")
 const AUDIO_SETTINGS_PATH := "user://makeshift_menu.cfg"
 const SUMMIT_NIGHT_PANORAMA_PATH := "res://assets/textures/skyboxes/level04_night_panorama.png"
 
@@ -58,6 +60,12 @@ var summit_music: AudioStreamPlayer
 var summit_music_fade: Tween
 var _last_safe_ground: Vector3 = Vector3(0.0, 0.12, 8.0)
 var opening_dialogue_active: bool = false
+var opening_dialogue_panel: PanelContainer
+var opening_dialogue_label: Label
+var opening_dialogue_speaker: Label
+var opening_dialogue_tween: Tween
+var villain_title: TextureRect
+var villain_title_backdrop: ColorRect
 
 func _ready() -> void:
 	GameState.current_level = 4
@@ -83,7 +91,11 @@ func _ready() -> void:
 	_connect_targets()
 	if get_tree().get_first_node_in_group("makeshift_retro_fx") == null:
 		add_child(RETRO_FX.instantiate())
+	_build_villain_title_card()
+	_build_opening_dialogue_panel()
 	fade.hide()
+	hint.hide()
+	objective.hide()
 	if GameState.phase == GameState.Phase.DESCENT:
 		reveal_done = true
 		_set_descent_ui()
@@ -91,9 +103,8 @@ func _ready() -> void:
 	else:
 		# No mostrar el rótulo MAKE/SHIFT CHRISTMAS al entrar al nivel.
 		objective.text = ""
-		opening_dialogue_active = true
-		_set_hint("What a beautiful Christmas tree! The sack of presents must be at the top!")
-		_finish_opening_dialogue.call_deferred()
+		_set_hint("")
+		_show_intro_dialogue()
 	_start_wind()
 	_start_summit_music()
 
@@ -1381,60 +1392,133 @@ func _physics_process(_delta: float) -> void:
 	if leaving_for_slope or LevelManager.travel_busy or cinematic or not is_instance_valid(player):
 		return
 	_ensure_safe_ground()
-	if GameState.phase == GameState.Phase.ASCENT:
-		_update_ascent_hint()
-	else:
-		_update_descent_hint()
+	if GameState.phase != GameState.Phase.ASCENT:
 		if clear_complete and player.global_position.z >= 11.0 and absf(player.global_position.x) < 4.0:
 			leaving_for_slope = true
 			LevelManager.travel_between.call_deferred(3, LEVEL_03)
-
-func _update_ascent_hint() -> void:
-	if opening_dialogue_active:
-		return
-	var target: Object = _looked_at()
-	if target == sack:
-		_set_hint("E: open Santa's sack at the top of the Christmas tree.")
-	elif player.global_position.y > _tree_position().y + TREE_HEIGHT * 0.70:
-		_set_hint("Almost there! Follow the Christmas lights to the sack.")
-	else:
-		_set_hint("The tree is already decorated. WALK UP THE GLOWING LIGHT SPIRAL from the snow to the very top!")
-
-func _update_descent_hint() -> void:
-	if clear_complete:
-		_set_hint(tr("The summit is silent. Return downhill along the center of the trail."))
-		return
-	var target: Object = _looked_at()
-	if target == sack and not bool(sack.get("thrown")):
-		_set_hint("E: throw Santa's sack into the abyss")
-	elif target is GIFT:
-		_set_hint("LEFT CLICK: smash the present")
-	elif target == tree:
-		var punches: int = int(tree.get("punches"))
-		_set_hint("LEFT CLICK: CHOP THE TREE WITH YOUR FISTS! %d/7 punches" % punches)
-	else:
-		_set_hint("MAKE SHIT CHRISTMAS — punch the GIANT TREE until it falls. Destroy the presents.")
-
-func _looked_at() -> Object:
-	var cast := player.get_node("Head/Camera3D/InteractionRay") as RayCast3D
-	cast.force_raycast_update()
-	return cast.get_collider() if cast.is_colliding() else null
 
 func _set_hint(message: String) -> void:
 	if hint.text != message:
 		hint.text = message
 
-func _finish_opening_dialogue() -> void:
-	await get_tree().create_timer(4.5, false).timeout
+# Same Christmas thought panel as Level 1: evergreen, antique-gold trim,
+# warm white lettering and a restrained crimson accent. No plain HUD dialogue.
+func _build_opening_dialogue_panel() -> void:
+	opening_dialogue_panel = preload("res://scripts/ui/dialogue_style.gd").build($Overlay, "SummitElfDialogue", "ELF")
+	opening_dialogue_label = opening_dialogue_panel.get_node("Content/Line") as Label
+	opening_dialogue_speaker = opening_dialogue_panel.get_node("Content/Speaker") as Label
+
+
+func _show_opening_dialogue(line: String, villain: bool = false) -> void:
+	if not is_instance_valid(opening_dialogue_panel):
+		return
+	if is_instance_valid(opening_dialogue_tween):
+		opening_dialogue_tween.kill()
+	opening_dialogue_speaker.text = "???" if villain else "ELF"
+	opening_dialogue_label.text = line
+	opening_dialogue_panel.modulate.a = 0.0
+	opening_dialogue_panel.show()
+	opening_dialogue_tween = create_tween()
+	opening_dialogue_tween.tween_property(opening_dialogue_panel, "modulate:a", 1.0, 0.5).set_trans(Tween.TRANS_SINE)
+
+func _hide_opening_dialogue() -> void:
+	if is_instance_valid(opening_dialogue_tween):
+		opening_dialogue_tween.kill()
+	if is_instance_valid(opening_dialogue_panel):
+		opening_dialogue_panel.hide()
+
+func _show_intro_dialogue() -> void:
+	opening_dialogue_active = true
+	_show_opening_dialogue("What a beautiful tree! The sack of presents must be at the top. I have to go get them!")
+	opening_dialogue_tween.tween_interval(4.5)
+	opening_dialogue_tween.tween_property(opening_dialogue_panel, "modulate:a", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+	opening_dialogue_tween.tween_callback(opening_dialogue_panel.hide)
+	opening_dialogue_tween.tween_callback(func(): opening_dialogue_active = false)
+
+func show_elf_encounter_dialogue() -> void:
+	opening_dialogue_active = true
+	await _play_encounter_line("IT WAS YOU", 0.9)
+	await _play_encounter_line("You should have stayed away.", 1.8, true)
+	await _play_encounter_line("Christmas is over.", 1.4, true)
 	opening_dialogue_active = false
-	if is_inside_tree() and GameState.phase == GameState.Phase.ASCENT and not cinematic:
-		_update_ascent_hint()
+
+func _play_encounter_line(line: String, duration: float, villain: bool = false) -> void:
+	_show_opening_dialogue(line, villain)
+	await opening_dialogue_tween.finished
+	await get_tree().create_timer(duration, false).timeout
+	opening_dialogue_tween = create_tween()
+	opening_dialogue_tween.tween_property(opening_dialogue_panel, "modulate:a", 0.0, 0.5).set_trans(Tween.TRANS_SINE)
+	await opening_dialogue_tween.finished
+	opening_dialogue_panel.hide()
+
+# Pantalla del nuevo elfo: la ilustración aportada por el usuario, sin recrear
+# el logotipo mediante texto ni introducir un objetivo fijo en el HUD.
+func _build_villain_title_card() -> void:
+	villain_title_backdrop = ColorRect.new()
+	villain_title_backdrop.name = "VillainTitleDarken"
+	villain_title_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	villain_title_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	villain_title_backdrop.color = Color(0.01, 0.015, 0.025, 0.0)
+	villain_title_backdrop.hide()
+	$Overlay.add_child(villain_title_backdrop)
+
+	villain_title = TextureRect.new()
+	villain_title.name = "MakeShitChristmasTitle"
+	villain_title.texture = VILLAIN_TITLE_IMAGE
+	villain_title.anchor_left = 0.10
+	villain_title.anchor_top = 0.12
+	villain_title.anchor_right = 0.90
+	villain_title.anchor_bottom = 0.88
+	villain_title.offset_left = 0.0
+	villain_title.offset_top = 0.0
+	villain_title.offset_right = 0.0
+	villain_title.offset_bottom = 0.0
+	villain_title.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	villain_title.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	villain_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	villain_title.modulate.a = 0.0
+	villain_title.hide()
+	$Overlay.add_child(villain_title)
+
+
+func _show_villain_title() -> void:
+	if not is_instance_valid(villain_title) or not is_instance_valid(villain_title_backdrop):
+		return
+	villain_title.show()
+	villain_title_backdrop.show()
+	villain_title.modulate.a = 0.0
+	villain_title_backdrop.color.a = 0.0
+	# Risa del elfo villano sincronizada con la aparición de MAKE SHIT CHRISTMAS.
+	var title_laugh := AudioStreamPlayer.new()
+	title_laugh.name = "VillainTitleLaugh"
+	title_laugh.stream = VILLAIN_TITLE_LAUGH
+	title_laugh.volume_db = -2.0
+	if AudioServer.get_bus_index("SFX") >= 0:
+		title_laugh.bus = &"SFX"
+	add_child(title_laugh)
+	title_laugh.play()
+	var title_in: Tween = create_tween().set_parallel(true)
+	title_in.tween_property(villain_title, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
+	title_in.tween_property(villain_title_backdrop, "color:a", 0.75, 0.40).set_trans(Tween.TRANS_SINE)
+	await title_in.finished
+	await get_tree().create_timer(1.7, false).timeout
+	var title_out: Tween = create_tween().set_parallel(true)
+	title_out.tween_property(villain_title, "modulate:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+	title_out.tween_property(villain_title_backdrop, "color:a", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
+	title_out.tween_property(title_laugh, "volume_db", -38.0, 0.55).set_trans(Tween.TRANS_SINE)
+	await title_out.finished
+	villain_title.hide()
+	villain_title_backdrop.hide()
+	title_laugh.stop()
+	title_laugh.queue_free()
+
 
 func begin_revelation() -> void:
 	if cinematic or reveal_done or GameState.phase != GameState.Phase.ASCENT:
 		return
 	cinematic = true
 	opening_dialogue_active = false
+	_hide_opening_dialogue()
 	player.set_controls_enabled(false)
 	_set_hint("")
 	# La música tranquila se corta antes del empujón y deja la caída en silencio.
@@ -1464,12 +1548,13 @@ func begin_revelation() -> void:
 	await fadein.finished
 	fade.hide()
 
-	# Tras despertar como villano, la cámara muestra en primera persona cómo
-	# recoge y arroja el saco de Santa. La música de caos entra al terminar.
+	# El saco se lanza en plano externo, siguiendo su trayectoria; luego se
+	# presenta el nuevo título con la música de la fase destructiva.
 	player.set_controls_enabled(false)
 	if is_instance_valid(sack) and not sack.thrown:
 		await sack.throw_for_cinematic(player)
 	GameState.start_villain_music()
+	await _show_villain_title()
 	player.set_controls_enabled(true)
 	cinematic = false
 
@@ -1521,9 +1606,9 @@ func begin_tree_collapse() -> void:
 		body.collision_mask = 0
 
 func _set_descent_ui() -> void:
-	objective.text = "MAKE SHIT CHRISTMAS"
-	objective.add_theme_color_override("font_color", Color(1.0, 0.19, 0.23))
-	_set_hint("A NEW ELF. A NEW MISSION. LEFT CLICK: chop the tree and smash gifts.")
+	# El título aparece únicamente en la cinemática; no en una esquina del HUD.
+	objective.text = ""
+	_set_hint("")
 	# The fully decorated presents remain breakable during the descent.
 	for gift in gifts:
 		gift.call("_refresh_marker")
@@ -1540,7 +1625,6 @@ func _on_target_destroyed(_id: StringName) -> void:
 		if not bool(gift.get("is_destroyed")):
 			return
 	clear_complete = true
-	_update_descent_hint()
 
 func _settle_floating_gifts() -> void:
 	# If supporting gifts are destroyed, upper gifts settle instead of levitating.

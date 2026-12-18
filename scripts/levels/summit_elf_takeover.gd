@@ -5,6 +5,7 @@ extends Node
 const HERO = preload("res://scenes/art/characters/fallen_elf.tscn")
 const KILLER = preload("res://scripts/levels/level_03_pursuer.gd")
 const IMPACT = preload("res://assets/audio/boss/heavy_impact.wav")
+const FOOTSTEP = preload("res://assets/audio/ambience/snow_step_02.wav")
 const SNOW = preload("res://scripts/components/snow_puff.gd")
 
 func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade: ColorRect) -> void:
@@ -36,10 +37,21 @@ func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade:
 	var killer := KILLER.new() as Node3D
 	killer.name = "ElfWhoCausedIt"
 	world.add_child(killer)
-	killer.global_position = hero_start + behind * 0.95 + right * 0.15
+	# Entra de costado desde la penumbra; ya no aparece pegado a la cámara.
+	var killer_entry: Vector3 = hero_start + behind * 1.80 + right * 0.55
+	var killer_stop: Vector3 = hero_start + behind * 0.82 + right * 0.12
+	killer.global_position = killer_entry
 	killer.rotation.y = _face_yaw(killer.global_position, hero_start)
 	killer.call("set_revealed", true)
 	killer.call("set_pose", 0.0)
+	# Luz de contraluz rojiza para poder distinguir la silueta y la mitad ósea.
+	var rim := OmniLight3D.new()
+	rim.name = "KillerElfRimLight"
+	rim.light_color = Color(1.0, 0.24, 0.20)
+	rim.light_energy = 1.0
+	rim.omni_range = 2.4
+	rim.position = Vector3(0.24, 0.94, 0.45)
+	killer.add_child(rim)
 
 	var tree_root := world.get("tree") as Node3D
 	var tree_center: Vector3 = tree_root.global_position if is_instance_valid(tree_root) else hero_start - Vector3.UP * 20.0
@@ -47,38 +59,35 @@ func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade:
 	var ground_y: float = float(world.call("_snow_height", landing_xz.z))
 	var landing := Vector3(landing_xz.x, ground_y + 0.14, landing_xz.z)
 
-	# Keep the real player camera active: the shove and the entire fall are POV.
+	# POV: primero se ve cómo el elfo entra caminando, sin zoom artificial
+	# a la cara; se detiene un instante y se abalanza de golpe.
 	first_person.make_current()
 	first_person.global_position = camera_start
-	first_person.look_at(killer.global_position + Vector3.UP * 0.72)
-	first_person.fov = 63.0
+	first_person.look_at(killer_entry + Vector3.UP * 0.68)
+	first_person.fov = 68.0
 	shade.color = Color(0, 0, 0, 1.0)
 	var fade_into_scene := create_tween()
-	fade_into_scene.tween_property(shade, "color:a", 0.0, 0.54)
+	fade_into_scene.tween_property(shade, "color:a", 0.0, 0.40)
 	await fade_into_scene.finished
+	_play_footstep(world, killer_entry)
 
-	# The killer leans into the player's personal space for a clear reveal.
-	var killer_focus: Vector3 = killer.global_position + Vector3.UP * 0.72
-	var look_direction: Vector3 = (killer_focus - camera_start).normalized()
-	var closeup_position: Vector3 = camera_start + look_direction * 0.18
-	var reveal_face := create_tween().set_parallel(true)
-	reveal_face.tween_property(first_person, "global_position", closeup_position, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	reveal_face.tween_property(first_person, "fov", 49.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await reveal_face.finished
-	await get_tree().create_timer(0.44, false).timeout
-	var pullback := create_tween().set_parallel(true)
-	pullback.tween_property(first_person, "global_position", camera_start, 0.34).set_trans(Tween.TRANS_SINE)
-	pullback.tween_property(first_person, "fov", 63.0, 0.34)
-	await pullback.finished
+	var arrival := create_tween()
+	arrival.tween_method(Callable(self, "_animate_killer_arrival").bind(
+		killer, first_person, killer_entry, killer_stop, camera_start, hero_start
+	), 0.0, 1.0, 0.95).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	await arrival.finished
+	killer.call("set_pose", 0.0, -0.22)
+	await world.call("show_elf_encounter_dialogue")
 
-	# The murderer lunges and shoves the hero OFF the platform.
+	# Empujón seco y cámara sacudida, seguido de la caída en primera persona.
+	var look_direction: Vector3 = (killer_stop + Vector3.UP * 0.72 - camera_start).normalized()
 	var shove_spot: Vector3 = hero_start + behind * 0.22 + right * 0.06
 	var lunge := create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	lunge.tween_property(killer, "global_position", shove_spot, 0.28)
-	lunge.tween_property(first_person, "global_position", camera_start - look_direction * 0.16 + Vector3.UP * 0.08, 0.28)
-	lunge.tween_property(first_person, "fov", 57.0, 0.28)
-	var lunge_rotation: Vector3 = first_person.global_rotation + Vector3(0.0, 0.0, 0.16)
-	lunge.tween_property(first_person, "global_rotation", lunge_rotation, 0.28)
+	lunge.tween_property(killer, "global_position", shove_spot, 0.23)
+	lunge.tween_property(first_person, "global_position", camera_start - look_direction * 0.19 + Vector3.UP * 0.07, 0.23)
+	lunge.tween_property(first_person, "fov", 73.0, 0.23)
+	var lunge_rotation: Vector3 = first_person.global_rotation + Vector3(0.0, 0.0, 0.19)
+	lunge.tween_property(first_person, "global_rotation", lunge_rotation, 0.23)
 	await lunge.finished
 	killer.call("set_pose", 0.0, -0.75)
 	_sound_at(world, hero_start + Vector3.UP * 0.45, -10.0)
@@ -132,6 +141,37 @@ func play(world: Node3D, player: CharacterBody3D, first_person: Camera3D, shade:
 	GameState.controlled_elf = &"villain"
 	GameState.begin_descent()
 	GameState.skin_color = &"villain"
+
+func _animate_killer_arrival(
+	progress: float,
+	killer: Node3D,
+	view: Camera3D,
+	start: Vector3,
+	end: Vector3,
+	camera_origin: Vector3,
+	hero_position: Vector3
+) -> void:
+	killer.global_position = start.lerp(end, progress)
+	killer.rotation.y = _face_yaw(killer.global_position, hero_position)
+	killer.call("set_pose", sin(progress * PI * 4.0) * 0.58 * (1.0 - progress), -0.09 * progress)
+	view.global_position = camera_origin + Vector3.UP * (sin(progress * PI * 3.0) * 0.012)
+	view.look_at(killer.global_position + Vector3.UP * 0.71)
+	view.fov = lerpf(68.0, 61.0, progress)
+
+
+func _play_footstep(world: Node3D, at: Vector3) -> void:
+	var step := AudioStreamPlayer3D.new()
+	step.name = "KillerApproachStep"
+	step.stream = FOOTSTEP
+	step.volume_db = -13.0
+	step.unit_size = 3.0
+	if AudioServer.get_bus_index("SFX") != -1:
+		step.bus = &"SFX"
+	world.add_child(step)
+	step.global_position = at
+	step.finished.connect(step.queue_free)
+	step.play()
+
 
 func _animate_first_person_fall(
 	progress: float,

@@ -1,0 +1,866 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="Mat_deep_wood"]
+albedo_color = Color(0.115, 0.067, 0.055, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_honey"]
+albedo_color = Color(0.42, 0.24, 0.13, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_trim"]
+albedo_color = Color(0.23, 0.105, 0.085, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_bright_wood"]
+albedo_color = Color(0.55, 0.325, 0.16, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_forest"]
+albedo_color = Color(0.065, 0.17, 0.12, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_evergreen"]
+albedo_color = Color(0.09, 0.25, 0.16, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_pine"]
+albedo_color = Color(0.14, 0.29, 0.18, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_gold"]
+albedo_color = Color(0.84, 0.62, 0.24, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_cream"]
+albedo_color = Color(0.94, 0.85, 0.66, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_cranberry"]
+albedo_color = Color(0.46, 0.055, 0.08, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_red"]
+albedo_color = Color(0.67, 0.08, 0.11, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_wine"]
+albedo_color = Color(0.26, 0.045, 0.055, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_rug_dark"]
+albedo_color = Color(0.17, 0.04, 0.062, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_rug_red"]
+albedo_color = Color(0.36, 0.055, 0.07, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_iron"]
+albedo_color = Color(0.085, 0.09, 0.095, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_porcelain"]
+albedo_color = Color(0.72, 0.78, 0.72, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark_brass"]
+albedo_color = Color(0.4, 0.285, 0.12, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_candle"]
+albedo_color = Color(1.0, 0.77, 0.33, 1)
+roughness = 0.86
+
+[sub_resource type="CylinderMesh" id="Geo_001"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.019
+radial_segments = 12
+material = SubResource("Mat_deep_wood")
+
+[sub_resource type="CylinderMesh" id="Geo_002"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.021
+radial_segments = 12
+material = SubResource("Mat_gold")
+
+[sub_resource type="CylinderMesh" id="Geo_003"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.023
+radial_segments = 12
+material = SubResource("Mat_rug_red")
+
+[sub_resource type="CylinderMesh" id="Geo_004"]
+top_radius = 1.0
+bottom_radius = 1.0
+height = 0.025
+radial_segments = 12
+material = SubResource("Mat_wine")
+
+[sub_resource type="BoxMesh" id="Geo_005"]
+size = Vector3(0.13, 0.01, 0.13)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Geo_006"]
+size = Vector3(0.045, 1.45, 1.0)
+material = SubResource("Mat_forest")
+
+[sub_resource type="BoxMesh" id="Geo_007"]
+size = Vector3(0.048, 1.13, 0.77)
+material = SubResource("Mat_evergreen")
+
+[sub_resource type="BoxMesh" id="Geo_008"]
+size = Vector3(0.053, 0.033, 0.85)
+material = SubResource("Mat_dark_brass")
+
+[sub_resource type="BoxMesh" id="Geo_009"]
+size = Vector3(0.095, 0.12, 7.15)
+material = SubResource("Mat_bright_wood")
+
+[sub_resource type="BoxMesh" id="Geo_010"]
+size = Vector3(0.13, 0.16, 7.2)
+material = SubResource("Mat_deep_wood")
+
+[sub_resource type="BoxMesh" id="Geo_011"]
+size = Vector3(0.13, 2.8, 0.14)
+material = SubResource("Mat_trim")
+
+[sub_resource type="BoxMesh" id="Geo_012"]
+size = Vector3(0.16, 0.055, 0.17)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Geo_013"]
+size = Vector3(2.25, 0.13, 0.19)
+material = SubResource("Mat_bright_wood")
+
+[sub_resource type="BoxMesh" id="Geo_014"]
+size = Vector3(2.36, 0.035, 0.23)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Geo_015"]
+size = Vector3(0.11, 2.15, 0.18)
+material = SubResource("Mat_trim")
+
+[sub_resource type="BoxMesh" id="Geo_016"]
+size = Vector3(0.14, 0.08, 0.23)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Geo_017"]
+size = Vector3(1.58, 0.13, 0.55)
+material = SubResource("Mat_honey")
+
+[sub_resource type="BoxMesh" id="Geo_018"]
+size = Vector3(1.5, 0.11, 0.5)
+material = SubResource("Mat_cranberry")
+
+[sub_resource type="BoxMesh" id="Geo_019"]
+size = Vector3(0.1, 0.51, 0.1)
+material = SubResource("Mat_deep_wood")
+
+[sub_resource type="BoxMesh" id="Geo_020"]
+size = Vector3(1.55, 0.61, 0.12)
+material = SubResource("Mat_honey")
+
+[sub_resource type="BoxMesh" id="Geo_021"]
+size = Vector3(0.33, 0.32, 0.11)
+material = SubResource("Mat_forest")
+
+[sub_resource type="BoxMesh" id="Geo_022"]
+size = Vector3(0.9, 0.72, 0.44)
+material = SubResource("Mat_forest")
+
+[sub_resource type="BoxMesh" id="Geo_023"]
+size = Vector3(1.02, 0.09, 0.55)
+material = SubResource("Mat_bright_wood")
+
+[sub_resource type="BoxMesh" id="Geo_024"]
+size = Vector3(0.025, 0.12, 0.17)
+material = SubResource("Mat_honey")
+
+[sub_resource type="SphereMesh" id="Geo_025"]
+radius = 0.035
+height = 0.07
+radial_segments = 10
+rings = 5
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Geo_026"]
+size = Vector3(0.23, 0.18, 0.23)
+material = SubResource("Mat_cranberry")
+
+[sub_resource type="BoxMesh" id="Geo_027"]
+size = Vector3(0.032, 0.19, 0.25)
+material = SubResource("Mat_gold")
+
+[sub_resource type="BoxMesh" id="Geo_028"]
+size = Vector3(0.23, 0.18, 0.23)
+material = SubResource("Mat_forest")
+
+[sub_resource type="BoxMesh" id="Geo_029"]
+size = Vector3(0.23, 0.18, 0.23)
+material = SubResource("Mat_honey")
+
+[sub_resource type="SphereMesh" id="Geo_030"]
+radius = 0.16
+height = 0.13
+radial_segments = 10
+rings = 5
+material = SubResource("Mat_pine")
+
+[sub_resource type="SphereMesh" id="Geo_031"]
+radius = 0.055
+height = 0.1
+radial_segments = 10
+rings = 5
+material = SubResource("Mat_cranberry")
+
+[sub_resource type="BoxMesh" id="Geo_032"]
+size = Vector3(0.18, 0.36, 0.25)
+material = SubResource("Mat_deep_wood")
+
+[sub_resource type="SphereMesh" id="Geo_033"]
+radius = 0.11
+height = 0.1
+radial_segments = 10
+rings = 5
+material = SubResource("Mat_cream")
+
+[sub_resource type="CylinderMesh" id="Geo_034"]
+top_radius = 0.09
+bottom_radius = 0.09
+height = 0.04
+radial_segments = 12
+material = SubResource("Mat_gold")
+
+[sub_resource type="CylinderMesh" id="Geo_035"]
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.24
+radial_segments = 12
+material = SubResource("Mat_cream")
+
+[sub_resource type="SphereMesh" id="Geo_036"]
+radius = 0.034
+height = 0.095
+radial_segments = 10
+rings = 5
+material = SubResource("Mat_candle")
+
+[sub_resource type="BoxMesh" id="Geo_037"]
+size = Vector3(6.45, 0.17, 0.13)
+material = SubResource("Mat_deep_wood")
+
+[sub_resource type="BoxMesh" id="Geo_038"]
+size = Vector3(6.25, 0.028, 0.14)
+material = SubResource("Mat_dark_brass")
+
+[sub_resource type="BoxMesh" id="Geo_039"]
+size = Vector3(0.1, 0.47, 0.29)
+material = SubResource("Mat_deep_wood")
+
+[sub_resource type="BoxMesh" id="Geo_040"]
+size = Vector3(0.34, 0.04, 0.05)
+material = SubResource("Mat_gold")
+
+[sub_resource type="SphereMesh" id="Geo_041"]
+radius = 0.135
+height = 0.24
+radial_segments = 10
+rings = 5
+material = SubResource("Mat_cream")
+
+[sub_resource type="CylinderMesh" id="Geo_042"]
+top_radius = 0.1
+bottom_radius = 0.1
+height = 0.045
+radial_segments = 12
+material = SubResource("Mat_gold")
+
+[sub_resource type="CylinderMesh" id="Geo_043"]
+top_radius = 0.065
+bottom_radius = 0.065
+height = 1.18
+radial_segments = 12
+material = SubResource("Mat_honey")
+
+[sub_resource type="CylinderMesh" id="Geo_044"]
+top_radius = 0.24
+bottom_radius = 0.24
+height = 0.32
+radial_segments = 12
+material = SubResource("Mat_cream")
+
+[sub_resource type="CylinderMesh" id="Geo_045"]
+top_radius = 0.21
+bottom_radius = 0.21
+height = 0.04
+radial_segments = 12
+material = SubResource("Mat_deep_wood")
+
+[node name="CabinMakeover" type="Node3D"]
+
+[node name="WovenOvalRunner0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_001")
+position = Vector3(0.12, 0.089, -7.55)
+scale = Vector3(1.83, 1, 2.1)
+
+[node name="WovenOvalRunner1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_002")
+position = Vector3(0.12, 0.1, -7.55)
+scale = Vector3(1.68, 1, 1.96)
+
+[node name="WovenOvalRunner2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_003")
+position = Vector3(0.12, 0.112, -7.55)
+scale = Vector3(1.57, 1, 1.87)
+
+[node name="WovenOvalRunner3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_004")
+position = Vector3(0.12, 0.124, -7.55)
+scale = Vector3(1.35, 1, 1.63)
+
+[node name="RunnerDiamondGold0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_005")
+position = Vector3(0.1, 0.14, -8.7)
+rotation_degrees = Vector3(0, 45, 0)
+
+[node name="RunnerDiamondGold1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_005")
+position = Vector3(0.1, 0.14, -8.129999999999999)
+rotation_degrees = Vector3(0, 45, 0)
+
+[node name="RunnerDiamondGold2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_005")
+position = Vector3(0.1, 0.14, -7.56)
+rotation_degrees = Vector3(0, 45, 0)
+
+[node name="RunnerDiamondGold3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_005")
+position = Vector3(0.1, 0.14, -6.989999999999999)
+rotation_degrees = Vector3(0, 45, 0)
+
+[node name="RunnerDiamondGold4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_005")
+position = Vector3(0.1, 0.14, -6.42)
+rotation_degrees = Vector3(0, 45, 0)
+
+[node name="PineWainscot-1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(-3.32, 1.03, -4.58)
+
+[node name="PanelInner-1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(-3.294, 1.03, -4.58)
+
+[node name="PanelTopGold-1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(-3.2929999999999997, 1.62, -4.58)
+
+[node name="PineWainscot-1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(-3.32, 1.03, -5.7)
+
+[node name="PanelInner-1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(-3.294, 1.03, -5.7)
+
+[node name="PanelTopGold-1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(-3.2929999999999997, 1.62, -5.7)
+
+[node name="PineWainscot-1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(-3.32, 1.03, -6.82)
+
+[node name="PanelInner-1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(-3.294, 1.03, -6.82)
+
+[node name="PanelTopGold-1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(-3.2929999999999997, 1.62, -6.82)
+
+[node name="PineWainscot-1_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(-3.32, 1.03, -7.94)
+
+[node name="PanelInner-1_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(-3.294, 1.03, -7.94)
+
+[node name="PanelTopGold-1_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(-3.2929999999999997, 1.62, -7.94)
+
+[node name="PineWainscot-1_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(-3.32, 1.03, -9.06)
+
+[node name="PanelInner-1_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(-3.294, 1.03, -9.06)
+
+[node name="PanelTopGold-1_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(-3.2929999999999997, 1.62, -9.06)
+
+[node name="PineWainscot-1_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(-3.32, 1.03, -10.18)
+
+[node name="PanelInner-1_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(-3.294, 1.03, -10.18)
+
+[node name="PanelTopGold-1_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(-3.2929999999999997, 1.62, -10.18)
+
+[node name="WainscotRail-1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_009")
+position = Vector3(-3.295, 1.81, -7.57)
+
+[node name="Baseboard-1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_010")
+position = Vector3(-3.3, 0.2, -7.57)
+
+[node name="WallPillar-1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_011")
+position = Vector3(-3.26, 1.56, -4.2)
+
+[node name="PillarBrass-1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_012")
+position = Vector3(-3.25, 1.92, -4.2)
+
+[node name="WallPillar-1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_011")
+position = Vector3(-3.26, 1.56, -7.2)
+
+[node name="PillarBrass-1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_012")
+position = Vector3(-3.25, 1.92, -7.2)
+
+[node name="WallPillar-1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_011")
+position = Vector3(-3.26, 1.56, -10.6)
+
+[node name="PillarBrass-1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_012")
+position = Vector3(-3.25, 1.92, -10.6)
+
+[node name="PineWainscot1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(3.32, 1.03, -4.58)
+
+[node name="PanelInner1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(3.294, 1.03, -4.58)
+
+[node name="PanelTopGold1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(3.2929999999999997, 1.62, -4.58)
+
+[node name="PineWainscot1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(3.32, 1.03, -5.7)
+
+[node name="PanelInner1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(3.294, 1.03, -5.7)
+
+[node name="PanelTopGold1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(3.2929999999999997, 1.62, -5.7)
+
+[node name="PineWainscot1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(3.32, 1.03, -6.82)
+
+[node name="PanelInner1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(3.294, 1.03, -6.82)
+
+[node name="PanelTopGold1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(3.2929999999999997, 1.62, -6.82)
+
+[node name="PineWainscot1_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(3.32, 1.03, -7.94)
+
+[node name="PanelInner1_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(3.294, 1.03, -7.94)
+
+[node name="PanelTopGold1_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(3.2929999999999997, 1.62, -7.94)
+
+[node name="PineWainscot1_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(3.32, 1.03, -9.06)
+
+[node name="PanelInner1_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(3.294, 1.03, -9.06)
+
+[node name="PanelTopGold1_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(3.2929999999999997, 1.62, -9.06)
+
+[node name="PineWainscot1_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_006")
+position = Vector3(3.32, 1.03, -10.18)
+
+[node name="PanelInner1_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_007")
+position = Vector3(3.294, 1.03, -10.18)
+
+[node name="PanelTopGold1_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_008")
+position = Vector3(3.2929999999999997, 1.62, -10.18)
+
+[node name="WainscotRail1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_009")
+position = Vector3(3.295, 1.81, -7.57)
+
+[node name="Baseboard1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_010")
+position = Vector3(3.3, 0.2, -7.57)
+
+[node name="WallPillar1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_011")
+position = Vector3(3.26, 1.56, -4.2)
+
+[node name="PillarBrass1_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_012")
+position = Vector3(3.25, 1.92, -4.2)
+
+[node name="WallPillar1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_011")
+position = Vector3(3.26, 1.56, -7.2)
+
+[node name="PillarBrass1_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_012")
+position = Vector3(3.25, 1.92, -7.2)
+
+[node name="WallPillar1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_011")
+position = Vector3(3.26, 1.56, -10.6)
+
+[node name="PillarBrass1_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_012")
+position = Vector3(3.25, 1.92, -10.6)
+
+[node name="InnerDoorArch214" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_013")
+position = Vector3(0, 2.14, -10.98)
+
+[node name="InnerDoorArch223" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_014")
+position = Vector3(0, 2.23, -10.98)
+
+[node name="DoorArchPillar_-1.1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_015")
+position = Vector3(-1.1, 1.075, -10.98)
+
+[node name="DoorArchPillarBrass_-1.1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_016")
+position = Vector3(-1.1, 2.18, -10.98)
+
+[node name="DoorArchPillar_1.1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_015")
+position = Vector3(1.1, 1.075, -10.98)
+
+[node name="DoorArchPillarBrass_1.1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_016")
+position = Vector3(1.1, 2.18, -10.98)
+
+[node name="ReadingBenchSeat" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_017")
+position = Vector3(2.3, 0.53, -9.72)
+
+[node name="ReadingBenchCushion" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_018")
+position = Vector3(2.3, 0.64, -9.72)
+
+[node name="BenchLeg_1.67_-7.97" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_019")
+position = Vector3(1.67, 0.27, -9.94)
+
+[node name="BenchLeg_1.67_-7.55" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_019")
+position = Vector3(1.67, 0.27, -9.52)
+
+[node name="BenchLeg_2.92_-7.97" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_019")
+position = Vector3(2.92, 0.27, -9.94)
+
+[node name="BenchLeg_2.92_-7.55" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_019")
+position = Vector3(2.92, 0.27, -9.52)
+
+[node name="ReadingBackrest" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_020")
+position = Vector3(2.3, 1.03, -10.05)
+
+[node name="ReadingPillow_1.77" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_021")
+position = Vector3(1.77, 0.93, -9.94)
+
+[node name="ReadingPillow_2.33" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_021")
+position = Vector3(2.33, 0.93, -9.94)
+
+[node name="ReadingPillow_2.83" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_021")
+position = Vector3(2.83, 0.93, -9.94)
+
+[node name="WelcomeSideboard" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_022")
+position = Vector3(-2.78, 0.44, -5.4)
+
+[node name="WelcomeSideboardTop" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_023")
+position = Vector3(-2.78, 0.84, -5.4)
+
+[node name="SideboardDrawer_-5.59" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_024")
+position = Vector3(-2.3, 0.49, -5.59)
+
+[node name="SideboardHandle_-5.59" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_025")
+position = Vector3(-2.27, 0.49, -5.59)
+
+[node name="SideboardDrawer_-5.4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_024")
+position = Vector3(-2.3, 0.49, -5.4)
+
+[node name="SideboardHandle_-5.4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_025")
+position = Vector3(-2.27, 0.49, -5.4)
+
+[node name="SideboardDrawer_-5.21" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_024")
+position = Vector3(-2.3, 0.49, -5.21)
+
+[node name="SideboardHandle_-5.21" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_025")
+position = Vector3(-2.27, 0.49, -5.21)
+
+[node name="HearthGiftBox_2.6" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_026")
+position = Vector3(-2.6, 0.18, -7.05)
+
+[node name="HearthGiftRibbon_2.6" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_027")
+position = Vector3(-2.6, 0.19, -7.05)
+
+[node name="HearthGiftBox_2.28" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_028")
+position = Vector3(-2.28, 0.18, -7.12)
+
+[node name="HearthGiftRibbon_2.28" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_027")
+position = Vector3(-2.28, 0.19, -7.12)
+
+[node name="HearthGiftBox_2.85" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_029")
+position = Vector3(-2.85, 0.18, -7.2)
+
+[node name="HearthGiftRibbon_2.85" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_027")
+position = Vector3(-2.85, 0.19, -7.2)
+
+[node name="MantelPineBough_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.54, 1.7, -10.04)
+
+[node name="MantelBerry_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_031")
+position = Vector3(-2.48, 1.66, -10.0)
+
+[node name="MantelPineBough_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.524609093550345, 1.7, -9.799999999999999)
+
+[node name="MantelPineBough_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.511074557564106, 1.7, -9.559999999999999)
+
+[node name="MantelBerry_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_031")
+position = Vector3(-2.4510745575641057, 1.66, -9.52)
+
+[node name="MantelPineBough_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.5010288568297003, 1.7, -9.319999999999999)
+
+[node name="MantelPineBough_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.495683651114451, 1.7, -9.079999999999998)
+
+[node name="MantelBerry_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_031")
+position = Vector3(-2.435683651114451, 1.66, -9.04)
+
+[node name="MantelPineBough_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.495683651114451, 1.7, -8.84)
+
+[node name="MantelPineBough_6" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.5010288568297003, 1.7, -8.6)
+
+[node name="MantelBerry_6" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_031")
+position = Vector3(-2.4410288568297003, 1.66, -8.56)
+
+[node name="MantelPineBough_7" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.511074557564106, 1.7, -8.36)
+
+[node name="MantelPineBough_8" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.524609093550345, 1.7, -8.12)
+
+[node name="MantelBerry_8" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_031")
+position = Vector3(-2.464609093550345, 1.66, -8.08)
+
+[node name="MantelPineBough_9" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_030")
+position = Vector3(-2.54, 1.7, -7.879999999999999)
+
+[node name="MantelClockCase" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_032")
+position = Vector3(-2.7, 1.87, -8.96)
+
+[node name="MantelClockFace" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_033")
+position = Vector3(-2.58, 1.91, -8.96)
+
+[node name="MantelCandleBase_-9.68" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_034")
+position = Vector3(-2.6, 1.73, -9.68)
+
+[node name="MantelCandle_-9.68" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_035")
+position = Vector3(-2.6, 1.86, -9.68)
+
+[node name="MantelCandleWick_-9.68" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_036")
+position = Vector3(-2.6, 2.0, -9.68)
+
+[node name="MantelCandleBase_-8.2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_034")
+position = Vector3(-2.6, 1.73, -8.2)
+
+[node name="MantelCandle_-8.2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_035")
+position = Vector3(-2.6, 1.86, -8.2)
+
+[node name="MantelCandleWick_-8.2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_036")
+position = Vector3(-2.6, 2.0, -8.2)
+
+[node name="CeilingJoist_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_037")
+position = Vector3(0, 2.93, -5.06)
+
+[node name="JoistGoldTrim_0" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_038")
+position = Vector3(0, 2.824, -5.06)
+
+[node name="CeilingJoist_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_037")
+position = Vector3(0, 2.93, -6.31)
+
+[node name="JoistGoldTrim_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_038")
+position = Vector3(0, 2.824, -6.31)
+
+[node name="CeilingJoist_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_037")
+position = Vector3(0, 2.93, -7.56)
+
+[node name="JoistGoldTrim_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_038")
+position = Vector3(0, 2.824, -7.56)
+
+[node name="CeilingJoist_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_037")
+position = Vector3(0, 2.93, -8.809999999999999)
+
+[node name="JoistGoldTrim_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_038")
+position = Vector3(0, 2.824, -8.809999999999999)
+
+[node name="CeilingJoist_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_037")
+position = Vector3(0, 2.93, -10.059999999999999)
+
+[node name="JoistGoldTrim_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_038")
+position = Vector3(0, 2.824, -10.059999999999999)
+
+[node name="SconceWallPlate_-1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_039")
+position = Vector3(-3.13, 1.97, -6.72)
+
+[node name="SconceBrassArm_-1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_040")
+position = Vector3(-2.94, 1.93, -6.72)
+
+[node name="SconceGlobe_-1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_041")
+position = Vector3(-2.77, 2.01, -6.72)
+
+[node name="SconceCandleFoot_-1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_042")
+position = Vector3(-2.77, 1.88, -6.72)
+
+[node name="SconceWallPlate_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_039")
+position = Vector3(3.13, 1.97, -9.35)
+
+[node name="SconceBrassArm_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_040")
+position = Vector3(2.94, 1.93, -9.35)
+
+[node name="SconceGlobe_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_041")
+position = Vector3(2.77, 2.01, -9.35)
+
+[node name="SconceCandleFoot_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_042")
+position = Vector3(2.77, 1.88, -9.35)
+
+[node name="CornerLampStand" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_043")
+position = Vector3(2.9, 0.7, -8.55)
+
+[node name="CornerLampShade" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_044")
+position = Vector3(2.9, 1.39, -8.55)
+
+[node name="CornerLampBase" type="MeshInstance3D" parent="."]
+mesh = SubResource("Geo_045")
+position = Vector3(2.9, 0.14, -8.55)
+
+[node name="WarmSconceLeft" type="OmniLight3D" parent="."]
+position = Vector3(-2.85, 2.05, -6.72)
+light_color = Color(1.0, 0.69, 0.39, 1)
+light_energy = 0.035
+omni_range = 4.0
+shadow_enabled = false
+
+[node name="WarmSconceRight" type="OmniLight3D" parent="."]
+position = Vector3(2.85, 2.05, -9.35)
+light_color = Color(1.0, 0.69, 0.39, 1)
+light_energy = 0.035
+omni_range = 4.0
+shadow_enabled = false

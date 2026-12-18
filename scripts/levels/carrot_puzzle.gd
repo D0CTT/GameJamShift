@@ -7,6 +7,8 @@ const SNOW_PUFF = preload("res://scripts/components/snow_puff.gd")
 const THROW_SOUND = preload("res://assets/audio/snowball_throw.wav")
 const HIT_SOUND = preload("res://assets/audio/snowball_hit.wav")
 const BALL_ID: StringName = &"exploration_snowball"
+const COLLECT_PICTURE = preload("res://assets/textures/level_01/snowball_collect.png")
+const THROW_PICTURE = preload("res://assets/textures/level_01/snowball_throw.png")
 
 var player: CharacterBody3D
 var carrot: StaticBody3D
@@ -21,6 +23,7 @@ var thought_panel: PanelContainer
 var thought_label: Label
 var thought_shown := false
 var carrot_glint: Node3D
+var snowball_sign: Node3D
 
 func _ready() -> void:
 	# All clearing children have entered the tree before this component is added.
@@ -56,6 +59,81 @@ func _ready() -> void:
 	shine.ignore_depth = true
 	carrot.add_child(shine)
 	carrot_glint = shine
+	_build_snowball_sign()
+
+
+# Wooden CONTROLS sign: permanently visible beside the passage to the cabin.
+# It is not a puzzle objective and does not obstruct the forest gate.
+func _build_snowball_sign() -> void:
+	snowball_sign = Node3D.new()
+	snowball_sign.name = "IllustratedSnowballSign"
+	add_child(snowball_sign)
+	# Forest entrance is at z=-6, with a central passage |x| < 1.78.
+	# Position the board on the right, facing the clearing (+Z), not the carrot tree.
+	snowball_sign.global_position = Vector3(3.14, 0.0, -4.55)
+	snowball_sign.rotation.y = 0.0
+	snowball_sign.show()
+
+	var timber := _sign_material(Color(0.30, 0.16, 0.08))
+	var frame := _sign_material(Color(0.54, 0.32, 0.13))
+	var evergreen := _sign_material(Color(0.055, 0.20, 0.14))
+	var gold := _sign_material(Color(0.87, 0.66, 0.32))
+	# No collision: the board cannot block the player, snowballs or the carrot.
+	_sign_box("WoodenPostLeft", Vector3(-0.75, 0.78, -0.07), Vector3(0.10, 1.56, 0.10), timber)
+	_sign_box("WoodenPostRight", Vector3(0.75, 0.78, -0.07), Vector3(0.10, 1.56, 0.10), timber)
+	_sign_box("NoticeBoard", Vector3(0.0, 1.62, 0.0), Vector3(2.02, 1.36, 0.09), evergreen)
+	_sign_box("TopTrim", Vector3(0.0, 2.30, 0.03), Vector3(2.16, 0.065, 0.12), frame)
+	_sign_box("BottomTrim", Vector3(0.0, 0.94, 0.03), Vector3(2.16, 0.065, 0.12), frame)
+	_sign_box("SideTrimLeft", Vector3(-1.04, 1.62, 0.03), Vector3(0.06, 1.40, 0.12), frame)
+	_sign_box("SideTrimRight", Vector3(1.04, 1.62, 0.03), Vector3(0.06, 1.40, 0.12), frame)
+	_sign_box("GoldDivider", Vector3(0.0, 1.56, 0.060), Vector3(0.022, 0.84, 0.02), gold)
+
+	_sign_label("SNOWBALL PRACTICE", Vector3(0.0, 2.18, 0.080), 62, 0.00175, Color(0.99, 0.81, 0.45))
+	_sign_picture("CollectIllustration", COLLECT_PICTURE, Vector3(-0.51, 1.67, 0.087))
+	_sign_picture("ThrowIllustration", THROW_PICTURE, Vector3(0.51, 1.67, 0.087))
+	_sign_label("LOOK AT SNOW + E", Vector3(-0.51, 1.12, 0.081), 42, 0.0015, Color(1.0, 0.94, 0.77))
+	_sign_label("LEFT CLICK · THROW", Vector3(0.51, 1.12, 0.081), 42, 0.0015, Color(1.0, 0.94, 0.77))
+
+func _sign_material(color: Color) -> StandardMaterial3D:
+	var result := StandardMaterial3D.new()
+	result.albedo_color = color
+	result.roughness = 0.84
+	return result
+
+func _sign_box(node_name: String, local_position: Vector3, size: Vector3, material: StandardMaterial3D) -> void:
+	var box := MeshInstance3D.new()
+	box.name = node_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh.material = material
+	box.mesh = mesh
+	box.position = local_position
+	snowball_sign.add_child(box)
+
+func _sign_label(line: String, local_position: Vector3, size: int, pixels: float, color: Color) -> void:
+	var text := Label3D.new()
+	text.text = line
+	text.font_size = size
+	text.pixel_size = pixels
+	text.modulate = color
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	text.position = local_position
+	snowball_sign.add_child(text)
+
+func _sign_picture(node_name: String, picture: Texture2D, local_position: Vector3) -> void:
+	var sprite := Sprite3D.new()
+	sprite.name = node_name
+	sprite.texture = picture
+	sprite.pixel_size = 0.00157
+	sprite.position = local_position
+	sprite.double_sided = true
+	snowball_sign.add_child(sprite)
+
+func _needs_carrot_from_tree() -> bool:
+	var snowman := get_parent().get_node_or_null("Snowman") as Node3D
+	# Stage 3 begins only AFTER placing base, torso and head, and ends
+	# immediately after putting the carrot on the snowman.
+	return is_instance_valid(snowman) and int(snowman.get("stage")) == 3
 
 
 func _can_use() -> bool:
@@ -167,40 +245,10 @@ func _play_sound(at: Vector3, stream: AudioStream) -> void:
 	audio.play()
 
 func _build_thought() -> void:
-	# A short inner monologue replaces the old instructional text prompt.
-	thought_panel = PanelContainer.new()
-	thought_panel.name = "CarrotThought"
-	thought_panel.anchor_left = 0.14
-	thought_panel.anchor_right = 0.86
-	thought_panel.anchor_top = 0.72
-	thought_panel.anchor_bottom = 0.83
-	thought_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	thought_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
-	thought_panel.hide()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.015, 0.045, 0.055, 0.90)
-	style.border_color = Color(0.66, 0.16, 0.19, 0.82)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(10)
-	style.content_margin_left = 24.0
-	style.content_margin_right = 24.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	thought_panel.add_theme_stylebox_override("panel", style)
-	player.get_node("HUD").add_child(thought_panel)
-
-	thought_label = Label.new()
-	thought_label.name = "Thought"
+	thought_panel = preload("res://scripts/ui/dialogue_style.gd").build(player.get_node("HUD"), "CarrotThought", "ELF")
+	thought_label = thought_panel.get_node("Content/Line") as Label
 	thought_label.text = "The snowman's nose! Maybe if I throw something at it, I can knock it down... but what could I throw?"
-	thought_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	thought_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	thought_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	thought_label.add_theme_font_size_override("font_size", 25)
-	thought_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
-	thought_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
-	thought_label.add_theme_constant_override("shadow_offset_x", 2)
-	thought_label.add_theme_constant_override("shadow_offset_y", 2)
-	thought_panel.add_child(thought_label)
+
 
 func _show_carrot_thought() -> void:
 	if not is_inside_tree() or not is_instance_valid(thought_panel):
@@ -220,10 +268,15 @@ func _show_carrot_thought() -> void:
 		thought_panel.hide()
 
 func _process(_delta: float) -> void:
+	var awaiting_carrot: bool = _needs_carrot_from_tree()
+	# Only the CARROT glint depends on puzzle progress; the sign is permanent.
+	var show_tutorial: bool = awaiting_carrot and not released and not falling and GameState.phase == GameState.Phase.ASCENT
 	# Keep the marker only while the carrot has not landed on the ground.
 	if is_instance_valid(carrot_glint):
-		carrot_glint.set("enabled", not released)
-	if thought_shown or not _can_use() or released or falling:
+		carrot_glint.set("enabled", show_tutorial)
+	# The carrot monologue must NEVER appear before the snowman's head
+	# is in place, even if the player explores this tree early.
+	if thought_shown or not awaiting_carrot or not _can_use() or released or falling:
 		return
 	if player.global_position.distance_to(target_tree.global_position) > 4.5:
 		return

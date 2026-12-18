@@ -1,0 +1,361 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="M_stone"]
+albedo_color = Color(0.34, 0.31, 0.29, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_stone_light"]
+albedo_color = Color(0.51, 0.46, 0.39, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_stone_dark"]
+albedo_color = Color(0.24, 0.23, 0.23, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_firebox"]
+albedo_color = Color(0.052, 0.048, 0.051, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_coal"]
+albedo_color = Color(0.13, 0.115, 0.1, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_ash"]
+albedo_color = Color(0.43, 0.41, 0.37, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_wood"]
+albedo_color = Color(0.27, 0.14, 0.075, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_gold"]
+albedo_color = Color(0.83, 0.61, 0.23, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_holly"]
+albedo_color = Color(0.13, 0.34, 0.22, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_berry"]
+albedo_color = Color(0.67, 0.08, 0.11, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="M_iron"]
+albedo_color = Color(0.085, 0.095, 0.105, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="S_box_001"]
+size = Vector3(0.55, 1.56, 2.52)
+material = SubResource("M_stone_dark")
+
+[sub_resource type="BoxMesh" id="S_box_002"]
+size = Vector3(0.015, 0.91, 1.58)
+material = SubResource("M_firebox")
+
+[sub_resource type="BoxMesh" id="S_box_003"]
+size = Vector3(0.89, 0.12, 1.74)
+material = SubResource("M_stone_dark")
+
+[sub_resource type="BoxMesh" id="S_box_004"]
+size = Vector3(1.04, 0.16, 2.45)
+material = SubResource("M_stone_light")
+
+[sub_resource type="BoxMesh" id="S_box_005"]
+size = Vector3(0.58, 1.14, 0.36)
+material = SubResource("M_stone")
+
+[sub_resource type="BoxMesh" id="S_box_006"]
+size = Vector3(0.88, 0.16, 0.48)
+material = SubResource("M_stone_light")
+
+[sub_resource type="BoxMesh" id="S_box_007"]
+size = Vector3(0.09, 1.0, 0.07)
+material = SubResource("M_stone_light")
+
+[sub_resource type="BoxMesh" id="S_box_008"]
+size = Vector3(0.045, 0.29, 0.3)
+material = SubResource("M_stone_dark")
+
+[sub_resource type="BoxMesh" id="S_box_009"]
+size = Vector3(0.045, 0.29, 0.3)
+material = SubResource("M_stone_light")
+
+[sub_resource type="BoxMesh" id="S_box_010"]
+size = Vector3(0.7, 0.27, 2.39)
+material = SubResource("M_stone_light")
+
+[sub_resource type="BoxMesh" id="S_box_011"]
+size = Vector3(1.06, 0.17, 2.77)
+material = SubResource("M_wood")
+
+[sub_resource type="BoxMesh" id="S_box_012"]
+size = Vector3(0.035, 0.035, 2.61)
+material = SubResource("M_gold")
+
+[sub_resource type="BoxMesh" id="S_box_013"]
+size = Vector3(0.5, 0.77, 2.18)
+material = SubResource("M_stone")
+
+[sub_resource type="BoxMesh" id="S_box_014"]
+size = Vector3(0.045, 0.49, 1.67)
+material = SubResource("M_stone_dark")
+
+[sub_resource type="BoxMesh" id="S_box_015"]
+size = Vector3(0.023, 0.011, 1.94)
+material = SubResource("M_stone_light")
+
+[sub_resource type="BoxMesh" id="S_box_016"]
+size = Vector3(0.027, 0.155, 0.014)
+material = SubResource("M_stone_light")
+
+[sub_resource type="CylinderMesh" id="S_cyl_001"]
+top_radius = 0.095
+bottom_radius = 0.12
+height = 0.43
+radial_segments = 9
+material = SubResource("M_wood")
+
+[sub_resource type="SphereMesh" id="S_sphere_001"]
+radius = 0.055
+height = 0.105
+radial_segments = 10
+rings = 5
+material = SubResource("M_coal")
+
+[sub_resource type="BoxMesh" id="S_box_017"]
+size = Vector3(0.04, 0.31, 0.035)
+material = SubResource("M_iron")
+
+[sub_resource type="BoxMesh" id="S_box_018"]
+size = Vector3(0.045, 0.037, 1.47)
+material = SubResource("M_iron")
+
+[sub_resource type="BoxMesh" id="S_box_019"]
+size = Vector3(0.055, 0.04, 1.47)
+material = SubResource("M_iron")
+
+[sub_resource type="SphereMesh" id="S_sphere_002"]
+radius = 0.15
+height = 0.16
+radial_segments = 10
+rings = 5
+material = SubResource("M_holly")
+
+[sub_resource type="SphereMesh" id="S_sphere_003"]
+radius = 0.045
+height = 0.09
+radial_segments = 10
+rings = 5
+material = SubResource("M_berry")
+
+[sub_resource type="SphereMesh" id="S_sphere_004"]
+radius = 0.055
+height = 0.105
+radial_segments = 10
+rings = 5
+material = SubResource("M_gold")
+
+[node name="CabinFireplaceDetail" type="Node3D"]
+
+[node name="StoneBack_1" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_001")
+position = Vector3(-0.34, 0.78, 0)
+
+[node name="FireboxRecess_2" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_002")
+position = Vector3(-0.025, 0.55, 0)
+
+[node name="FireboxFloor_3" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_003")
+position = Vector3(0.14, 0.14, 0)
+
+[node name="HearthStone_4" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_004")
+position = Vector3(0.23, 0.095, 0)
+
+[node name="StoneJamb_5" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_005")
+position = Vector3(0.3, 0.73, -0.975)
+
+[node name="BaseFoot_6" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_006")
+position = Vector3(0.3, 0.17, -1.03)
+
+[node name="StoneVerticalTrim_7" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_007")
+position = Vector3(0.62, 0.75, -0.8)
+
+[node name="MasonryCourse_8" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_008")
+position = Vector3(0.608, 0.37, -0.98)
+
+[node name="MasonryCourse_9" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_009")
+position = Vector3(0.608, 0.7, -0.98)
+
+[node name="MasonryCourse_10" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_008")
+position = Vector3(0.608, 1.03, -0.98)
+
+[node name="StoneJamb_11" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_005")
+position = Vector3(0.3, 0.73, 0.975)
+
+[node name="BaseFoot_12" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_006")
+position = Vector3(0.3, 0.17, 1.03)
+
+[node name="StoneVerticalTrim_13" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_007")
+position = Vector3(0.62, 0.75, 0.8)
+
+[node name="MasonryCourse_14" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_009")
+position = Vector3(0.608, 0.37, 0.98)
+
+[node name="MasonryCourse_15" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_008")
+position = Vector3(0.608, 0.7, 0.98)
+
+[node name="MasonryCourse_16" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_009")
+position = Vector3(0.608, 1.03, 0.98)
+
+[node name="StoneLintel_17" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_010")
+position = Vector3(0.26, 1.36, 0)
+
+[node name="MantelShelf_18" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_011")
+position = Vector3(0.34, 1.59, 0)
+
+[node name="MantelGoldFront_19" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_012")
+position = Vector3(0.885, 1.53, 0)
+
+[node name="UpperChimney_20" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_013")
+position = Vector3(-0.24, 2.085, 0)
+
+[node name="UpperStoneInset_21" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_014")
+position = Vector3(0.04, 2.07, 0)
+
+[node name="MortarLine_22" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_015")
+position = Vector3(0.079, 1.84, 0)
+
+[node name="MortarLine_23" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_015")
+position = Vector3(0.079, 2.0, 0)
+
+[node name="MortarLine_24" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_015")
+position = Vector3(0.079, 2.16, 0)
+
+[node name="StoneVerticalJoint_25" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_016")
+position = Vector3(0.081, 1.95, -0.77)
+
+[node name="StoneVerticalJoint_26" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_016")
+position = Vector3(0.081, 1.95, -0.27)
+
+[node name="StoneVerticalJoint_27" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_016")
+position = Vector3(0.081, 1.95, 0.26)
+
+[node name="StoneVerticalJoint_28" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_016")
+position = Vector3(0.081, 1.95, 0.81)
+
+[node name="Log_29" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_cyl_001")
+position = Vector3(0.34, 0.27, -0.53)
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="Ember_30" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_001")
+position = Vector3(0.52, 0.2, -0.67)
+
+[node name="Log_31" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_cyl_001")
+position = Vector3(0.34, 0.27, 0.0)
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="Ember_32" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_001")
+position = Vector3(0.52, 0.2, -0.14)
+
+[node name="Log_33" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_cyl_001")
+position = Vector3(0.34, 0.27, 0.53)
+rotation_degrees = Vector3(0, 0, 90)
+
+[node name="Ember_34" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_001")
+position = Vector3(0.52, 0.2, 0.39)
+
+[node name="FireGrateRod_35" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_017")
+position = Vector3(0.66, 0.38, -0.63)
+
+[node name="FireGrateRod_36" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_017")
+position = Vector3(0.66, 0.38, 0.63)
+
+[node name="GrateTop_37" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_018")
+position = Vector3(0.67, 0.52, 0)
+
+[node name="GrateBottom_38" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_box_019")
+position = Vector3(0.67, 0.23, 0)
+
+[node name="FirGarland_39" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_002")
+position = Vector3(0.68, 1.69, -1.05)
+
+[node name="Berries_40" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_003")
+position = Vector3(0.8, 1.69, -0.98)
+
+[node name="FirGarland_41" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_002")
+position = Vector3(0.68, 1.69, -0.53)
+
+[node name="Berries_42" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_003")
+position = Vector3(0.8, 1.69, -0.46)
+
+[node name="FirGarland_43" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_002")
+position = Vector3(0.68, 1.69, -0.010000000000000009)
+
+[node name="Berries_44" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_003")
+position = Vector3(0.8, 1.69, 0.06)
+
+[node name="FirGarland_45" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_002")
+position = Vector3(0.68, 1.69, 0.51)
+
+[node name="Berries_46" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_003")
+position = Vector3(0.8, 1.69, 0.5800000000000001)
+
+[node name="FirGarland_47" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_002")
+position = Vector3(0.68, 1.69, 1.03)
+
+[node name="Berries_48" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_003")
+position = Vector3(0.8, 1.69, 1.1)
+
+[node name="BrassBell_49" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_004")
+position = Vector3(0.76, 1.62, -1.03)
+
+[node name="BrassBell_50" type="MeshInstance3D" parent="."]
+mesh = SubResource("S_sphere_004")
+position = Vector3(0.76, 1.62, 1.03)

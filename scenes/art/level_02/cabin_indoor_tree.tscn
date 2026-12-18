@@ -127,7 +127,8 @@ material = SubResource("Sub0002")
 script = ExtResource("ext1")
 object_id = &"cabin_pine"
 style = 1
-position = Vector3(2.1, 0.0, -5.62)
+position = Vector3(2.28, 0.0, -6.84)
+scale = Vector3(0.90, 0.90, 0.90)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Sub0001")

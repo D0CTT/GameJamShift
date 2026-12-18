@@ -1,7 +1,7 @@
 extends AudioStreamPlayer
 ## Local to the fight: cannot survive a retry or scene change.
 const SANTA_TRACK = preload("res://assets/audio/music/santa_boss.ogg")
-const RUDOLPH_TRACK = preload("res://assets/audio/music/rudolph_boss.ogg")
+const RUDOLPH_TRACK = preload("res://assets/audio/music/rudolph_battle_original.ogg")
 const SETTINGS_PATH := "user://makeshift_menu.cfg"
 const MIX_DB := -7.0
 var target_db: float = MIX_DB
@@ -23,6 +23,15 @@ func _ready() -> void:
 	else:
 		bus = &"Master"
 		target_db = MIX_DB + linear_to_db(maxf(level, 0.0001)) if level > 0.0 else -80.0
+	volume_db = -80.0
+
+# Corte limpio para entradas de cinemática y cambio de jefe. Evita
+# tweens antiguos que podrían subir el volumen durante el silencio.
+func stop_phase() -> void:
+	_cancel_tweens()
+	stop()
+	phase = 0
+	pitch_scale = 1.0
 	volume_db = -80.0
 
 func play_phase(next_phase: int) -> void:

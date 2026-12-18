@@ -14,7 +14,7 @@ size = Vector3(0.55, 0.28, 0.48)
 
 [node name="MilkGlass" type="StaticBody3D" parent="."]
 script = ExtResource("ext1")
-position = Vector3(1.93, 0.73, -9.35)
+position = Vector3(2.11, 0.762, -5.21)
 object_id = &"cabin_milk"
 style = 0
 
@@ -28,7 +28,7 @@ position = Vector3(0.0, 0.0, 0.0)
 
 [node name="Cookies" type="StaticBody3D" parent="."]
 script = ExtResource("ext1")
-position = Vector3(2.57, 0.67, -9.34)
+position = Vector3(2.59, 0.693, -5.20)
 object_id = &"cabin_cookies"
 style = 0
 

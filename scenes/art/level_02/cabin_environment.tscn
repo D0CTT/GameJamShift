@@ -9,6 +9,9 @@
 [ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_evidence_room.tscn" id="ext7"]
 [ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_descent_props.tscn" id="ext8"]
 
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_references.tscn" id="ext9"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_makeover.tscn" id="ext10"]
+
 [node name="CabinArt" type="Node3D"]
 script = ExtResource("ext1")
 
@@ -25,3 +28,7 @@ script = ExtResource("ext1")
 [node name="EvidenceRoom" parent="." instance=ExtResource("ext7")]
 
 [node name="DescentProps" parent="." instance=ExtResource("ext8")]
+
+[node name="References" parent="." instance=ExtResource("ext9")]
+
+[node name="InteriorMakeover" parent="." instance=ExtResource("ext10")]

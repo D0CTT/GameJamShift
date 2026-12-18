@@ -30,6 +30,7 @@ const HEAVY_IMPACT = preload("res://assets/audio/boss/heavy_impact.wav")
 const RIFLE_FIRE = preload("res://assets/audio/boss/rifle_fire.wav")
 const ASCENSION = preload("res://assets/audio/boss/ascension.wav")
 const ELF_LAUGH = preload("res://assets/audio/boss/elf_evil_laugh.wav")
+const VICTORY_ENDING_ART: Texture2D = preload("res://assets/ui/christmas_is_over_ending.png")
 const SANTA_HO_HO = preload("res://assets/audio/boss/santa_ho_ho.wav")
 @export_range(2.0, 20.0, 0.5) var santa_laugh_min_interval: float = 5.0
 @export_range(2.0, 30.0, 0.5) var santa_laugh_max_interval: float = 9.0
@@ -37,6 +38,9 @@ var santa_voice: AudioStreamPlayer3D
 var santa_laugh_clock: float = 0.0
 const BOSS_MUSIC = preload("res://scripts/levels/boss_music.gd")
 var boss_music: BOSS_MUSIC
+# Reproductor compartido con el nivel 1; debe permanecer silencioso durante
+# ambas cinemáticas y comenzar cada pista solo al iniciarse la pelea.
+var shared_boss_music: BOSS_MUSIC
 var camera_base_offset: Vector2 = Vector2.ZERO
 var shake_strength: float = 0.0
 var shake_clock: float = 0.0
@@ -53,12 +57,16 @@ var rifle_clock: float = 0.0
 @export_range(0.2, 5.0, 0.1) var rifle_reload_duration: float = 1.6
 var rifle_ammo: int = 0
 var reload_remaining: float = 0.0
-var reload_bar: ProgressBar
 var snow_ground: StaticBody3D
 const RELOAD_SOUND = preload("res://assets/audio/ambience/snow_step_02.wav")
 var boss_bar: ProgressBar
-var warning_label: Label
+var damage_material: ShaderMaterial
+var damage_flash_strength: float = 0.0
+var critical_pulse_time: float = 0.0
+const DAMAGE_VIGNETTE = preload("res://shaders/combat_damage_vignette.gdshader")
 var control_label: Label
+var reload_hint_panel: PanelContainer
+var reload_hint_blink_time: float = 0.0
 @export var play_intro := true
 @export var santa_throw_interval: float = 1.55
 @export var santa_windup: float = 0.65
@@ -140,6 +148,12 @@ var ending_camera_rotation: Vector3
 var ending_shade: ColorRect
 var ending_panel: CenterContainer
 var ending_subtitle: Label
+# La imagen del final solo aparece tras vencer a Rudolph y terminar la risa.
+# GAME OVER conserva la pantalla de derrota independiente.
+var victory_screen: Control
+var victory_image: TextureRect
+var victory_replay_btn: Button
+var victory_menu_btn: Button
 var menu_btn: Button
 const MENU_SCENE := "res://scenes/main_menu.tscn"
 var ending_menu_path: String = ""
@@ -150,8 +164,6 @@ var throw_requested := false
 var overlay: CanvasLayer
 var stats: Control
 var santa_label: Label
-var player_label: Label
-var ammo_label: Label
 var result_label: Label
 var restart_btn: Button
 var flash: ColorRect
@@ -168,10 +180,17 @@ var bark: StandardMaterial3D
 var pine: StandardMaterial3D
 
 func _ready() -> void:
-	boss_music = BOSS_MUSIC.new()
-	boss_music.name = "BossMusic"
-	add_child(boss_music)
+	if is_instance_valid(shared_boss_music):
+		boss_music = shared_boss_music
+	else:
+		# Standalone boss-test scenes still receive their own music player.
+		boss_music = BOSS_MUSIC.new()
+		boss_music.name = "BossMusic"
+		add_child(boss_music)
 	GameState.phase = GameState.Phase.COMBAT
+	# Durante la llegada no suena ninguna pista. El combate controla el inicio.
+	GameState.stop_villain_music(0.0)
+	boss_music.stop_phase()
 	camera_base_offset = Vector2(camera.h_offset, camera.v_offset)
 	if get_tree().get_first_node_in_group("makeshift_retro_fx") == null:
 		add_child(RETRO_FX.instantiate())
@@ -266,13 +285,34 @@ func _emit_retry() -> void:
 
 # Camera-only offset: never change the player collider or mouse angles.
 func _process(delta: float) -> void:
-	if shake_clock <= 0.0:
-		return
-	shake_clock = maxf(0.0, shake_clock - delta)
-	var weight: float = shake_strength * (shake_clock / maxf(shake_duration, 0.01))
-	var time: float = shake_clock * 73.0
-	camera.h_offset = camera_base_offset.x + sin(time * 1.35) * weight
-	camera.v_offset = camera_base_offset.y + cos(time * 0.87) * weight * 0.65
+	# Damage feedback runs independently of camera shake and HUD visibility.
+	# At one hit remaining it pulses until healing/death/retry.
+	if is_instance_valid(damage_material):
+		damage_flash_strength = maxf(0.0, damage_flash_strength - delta * 1.45)
+		critical_pulse_time += delta * 7.5
+		var critical: float = 0.0
+		if active and not finished and player_hits == PLAYER_HP - 1:
+			critical = 0.36 + 0.27 * (0.5 + 0.5 * sin(critical_pulse_time))
+		damage_material.set_shader_parameter("intensity", maxf(damage_flash_strength, critical))
+	# Blink only while the snow rifle is actually empty, not throughout the duel.
+	if is_instance_valid(reload_hint_panel) and reload_hint_panel.visible and stats.visible:
+		reload_hint_blink_time += delta
+		reload_hint_panel.modulate.a = 0.45 + 0.55 * (0.5 + 0.5 * sin(reload_hint_blink_time * 8.5))
+	if shake_clock > 0.0:
+		shake_clock = maxf(0.0, shake_clock - delta)
+		var weight: float = shake_strength * (shake_clock / maxf(shake_duration, 0.01))
+		var time: float = shake_clock * 73.0
+		camera.h_offset = camera_base_offset.x + sin(time * 1.35) * weight
+		camera.v_offset = camera_base_offset.y + cos(time * 0.87) * weight * 0.65
+	else:
+		camera.h_offset = camera_base_offset.x
+		camera.v_offset = camera_base_offset.y
+
+func _show_damage_effect() -> void:
+	damage_flash_strength = 0.93
+	critical_pulse_time = 0.0
+	if is_instance_valid(damage_material):
+		damage_material.set_shader_parameter("intensity", 0.93)
 
 func _shake(at: Vector3, strength: float, duration: float) -> void:
 	var attenuation: float = clampf(1.0 - camera.global_position.distance_to(at) / 18.0, 0.15, 1.0)
@@ -476,6 +516,7 @@ func _impact_giant() -> void:
 	var gap: Vector3 = player.global_position - giant_target
 	if Vector2(gap.x, gap.z).length() <= giant_radius:
 		player_hits = PLAYER_HP
+		_show_damage_effect()
 		get_tree().call_group("makeshift_retro_fx", "pulse", 1.0, true)
 		_update_hud()
 		_finish(false)
@@ -825,12 +866,10 @@ func _on_impact(collider: Object, at: Vector3, damaging: bool, shooter: Collisio
 			return
 		damage_grace = DAMAGE_GRACE
 		player_hits += 1
+		_show_damage_effect()
 		var fx := get_tree().get_first_node_in_group("makeshift_retro_fx")
 		if is_instance_valid(fx) and bool(fx.get("effects_enabled")) and bool(fx.get("event_effects")):
 			fx.call("pulse", 0.85, true)
-		else:
-			flash.color.a = 0.45
-			create_tween().tween_property(flash, "color:a", 0.0, 0.40)
 		if player_hits >= PLAYER_HP:
 			_finish(false)
 	# Ordinary rifle shots stop at cover without destroying it.
@@ -881,8 +920,8 @@ func _start_fight() -> void:
 		fallen_rudolph.hide()
 	rudolph.show()
 	rudolph.start_fight()
-	# Crossfade out the villain's rampage track as Santa's boss theme begins.
-	GameState.stop_villain_music(0.45)
+	# El tema de Santa empieza ahora, exactamente cuando el jugador recupera
+	# el control al finalizar la cinemática, también en reintentos.
 	boss_music.play_phase(1)
 	santa_laugh_clock = santa_rng.randf_range(2.5, 4.0)
 	active = true
@@ -939,11 +978,25 @@ func _run_ending() -> void:
 	if ending_victory:
 		await _play_final_laugh()
 	_update_ending_text()
-	ending_panel.show()
+	if ending_victory:
+		# Mostrar el arte completo en vez del antiguo titulo plano.
+		# La pantalla sigue negra durante la risa final; aparece con fade.
+		ending_panel.hide()
+		victory_screen.modulate.a = 0.0
+		victory_screen.show()
+		var title_fade: Tween = create_tween()
+		title_fade.tween_property(victory_screen, "modulate:a", 1.0, 1.10).set_trans(Tween.TRANS_SINE)
+		await title_fade.finished
+	else:
+		victory_screen.hide()
+		ending_panel.show()
 	ending_ready = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if ending_victory and menu_btn.visible:
-		menu_btn.grab_focus()
+	if ending_victory:
+		if victory_menu_btn.visible:
+			victory_menu_btn.grab_focus()
+		else:
+			victory_replay_btn.grab_focus()
 	else:
 		restart_btn.grab_focus()
 	combat_finished.emit(ending_victory)
@@ -1024,8 +1077,9 @@ func _defeat_scene() -> void:
 	await get_tree().create_timer(0.55, false).timeout
 
 func _update_ending_text() -> void:
-	result_label.text = "MAKE SHIT CHRISTMAS" if ending_victory else "GAME OVER"
-	ending_subtitle.text = "CHRISTMAS IS OVER" if ending_victory else "Try again"
+	# El titulo de victoria ya forma parte de la ilustracion; no duplicarlo.
+	result_label.text = "" if ending_victory else "GAME OVER"
+	ending_subtitle.text = "" if ending_victory else "Try again"
 	restart_btn.text = "Replay fight (R)" if ending_victory else "Retry (R)"
 
 func _return_to_menu() -> void:
@@ -1058,37 +1112,25 @@ func _on_item_changed(_item: Node3D) -> void:
 func _update_hud() -> void:
 	if not is_instance_valid(santa_label):
 		return
-	santa_label.text = tr("Rudolph: %d / 12") % maxi(0, RUDOLPH_HP - rudolph_hits) if phase_two else tr("Santa: %d / 5") % maxi(0, SANTA_HP - santa_hits)
+	# The bosses retain their large health bars. No elf health or ammo counter.
+	santa_label.text = "RUDOLPH" if phase_two else "SANTA CLAUS"
+	boss_bar.max_value = RUDOLPH_HP if phase_two else SANTA_HP
+	boss_bar.value = maxi(0, RUDOLPH_HP - rudolph_hits) if phase_two else maxi(0, SANTA_HP - santa_hits)
+	boss_bar.show()
 	if phase_two:
-		boss_bar.value = maxi(0, RUDOLPH_HP - rudolph_hits)
-		warning_label.text = air.warning_text() if is_instance_valid(air) else "Avoid the laser and dive"
-		var holding: bool = is_instance_valid(rifle) and player.held_item == rifle
-		control_label.text = "E looking at snow - Reload   |   Left click - Fire" if holding else "E - Pick up rifle   |   Left click - Fire"
-		if not holding:
-			ammo_label.text = "Pick up Santa’s rifle"
-		elif reload_remaining > 0.0:
-			var percent: int = roundi(100.0 * (1.0 - reload_remaining / rifle_reload_duration))
-			ammo_label.text = tr("Reloading snow... %d%%") % percent
-		elif rifle_ammo == 0:
-			ammo_label.text = tr("Ammo: %d / %d") % [rifle_ammo, rifle_magazine] + " | " + tr("Empty! Look at snow and press E")
-		else:
-			ammo_label.text = tr("Ammo: %d / %d") % [rifle_ammo, rifle_magazine]
-		if is_instance_valid(reload_bar):
-			reload_bar.visible = reload_remaining > 0.0 and holding
-			reload_bar.value = 100.0 * (1.0 - reload_remaining / rifle_reload_duration)
-	player_label.text = tr("Elf: %d / 3") % (PLAYER_HP - player_hits)
-	if not phase_two:
-		ammo_label.text = "Snowball ready" if is_instance_valid(player.held_item) else "Hands empty"
-		if santa_attack in [SantaAttack.GIANT_WINDUP, SantaAttack.GIANT_FLIGHT]:
-			warning_label.text = "Santa: giant snowball! Leave the circle!"
-		elif santa_attack == SantaAttack.MELEE_WINDUP:
-			warning_label.text = "Santa: rifle strike!"
-		elif is_instance_valid(rudolph) and rudolph.state == RUDOLPH.State.AIM:
-			warning_label.text = tr("Rudolph: charge incoming!")
-		elif is_instance_valid(rudolph) and rudolph.state == RUDOLPH.State.CHARGE:
-			warning_label.text = tr("Rudolph: dodge sideways!")
-		else:
-			warning_label.text = "Santa is enraged!" if enraged else "Rudolph: avoid contact"
+		var holding_rifle: bool = is_instance_valid(rifle) and player.held_item == rifle
+		# Keep the pickup hint, but show no permanent rifle/ammo instructions.
+		control_label.text = "E  PICK UP RIFLE" if not holding_rifle else ""
+		var needs_reload: bool = active and holding_rifle and rifle_ammo <= 0 and reload_remaining <= 0.0
+		if is_instance_valid(reload_hint_panel):
+			if needs_reload and not reload_hint_panel.visible:
+				reload_hint_blink_time = 0.0
+				reload_hint_panel.modulate.a = 1.0
+			reload_hint_panel.visible = needs_reload
+	else:
+		control_label.text = "E  MAKE SNOWBALL     LEFT CLICK  THROW     Q  DROP"
+		if is_instance_valid(reload_hint_panel):
+			reload_hint_panel.hide()
 
 func _label(parent: Control, value: String, size: int, color: Color = Color.WHITE) -> Label:
 	var l := Label.new()
@@ -1103,9 +1145,9 @@ func _label(parent: Control, value: String, size: int, color: Color = Color.WHIT
 	return l
 
 func _build_hud() -> void:
+	# The boss name and health bar replace the old objective and attack warnings.
 	var objective: Label = player.get_node("HUD/Objective")
-	objective.text = "DEFEAT SANTA"
-	objective.add_theme_color_override("font_color", Color.WHITE)
+	objective.text = ""
 	overlay = CanvasLayer.new()
 	overlay.layer = 5
 	add_child(overlay)
@@ -1113,45 +1155,88 @@ func _build_hud() -> void:
 	overlay.add_child(flash)
 	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash.color = Color(0.75, 0.04, 0.04, 0.0)
+	flash.color = Color.WHITE
+	damage_material = ShaderMaterial.new()
+	damage_material.shader = DAMAGE_VIGNETTE
+	damage_material.set_shader_parameter("intensity", 0.0)
+	flash.material = damage_material
 	stats = Control.new()
 	overlay.add_child(stats)
 	stats.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	stats.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := VBoxContainer.new()
-	stats.add_child(top)
-	top.position = Vector2(24, 62)
-	santa_label = _label(top, "", 24, Color(1,0.68,0.64))
-	player_label = _label(top, "", 22)
-	ammo_label = _label(top, "", 18, Color(0.8,0.95,1))
-	warning_label = _label(top, "Rudolph: avoid contact", 18, Color(1,0.65,0.52))
+
+	# The elf's health and ammunition are deliberately NOT displayed.
+	# Damage is communicated by the existing red screen effect instead.
+
+	# Dark-fantasy boss bar: wide, centered and anchored to the viewport.
+	var boss_panel := VBoxContainer.new()
+	stats.add_child(boss_panel)
+	boss_panel.anchor_left = 0.18
+	boss_panel.anchor_right = 0.82
+	boss_panel.anchor_top = 1.0
+	boss_panel.anchor_bottom = 1.0
+	boss_panel.offset_top = -157.0
+	boss_panel.offset_bottom = -92.0
+	boss_panel.add_theme_constant_override("separation", 8)
+	boss_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	santa_label = _label(boss_panel, "", 25, Color(0.96, 0.86, 0.67))
+	santa_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	boss_bar = ProgressBar.new()
-	top.add_child(boss_bar)
-	boss_bar.custom_minimum_size = Vector2(260, 16)
-	boss_bar.max_value = RUDOLPH_HP
-	boss_bar.value = RUDOLPH_HP
+	boss_panel.add_child(boss_bar)
+	boss_bar.custom_minimum_size = Vector2(0, 23)
+	boss_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	boss_bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.70, 0.08, 0.12)
-	boss_bar.add_theme_stylebox_override("fill", fill)
-	boss_bar.hide()
-	reload_bar = ProgressBar.new()
-	top.add_child(reload_bar)
-	reload_bar.custom_minimum_size = Vector2(200, 12)
-	reload_bar.max_value = 100
-	reload_bar.show_percentage = false
-	reload_bar.hide()
-	var bottom := Label.new()
-	control_label = bottom
-	stats.add_child(bottom)
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_top = -70
-	bottom.offset_bottom = -42
-	bottom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bottom.add_theme_color_override("font_shadow_color", Color.BLACK)
-	bottom.add_theme_constant_override("shadow_offset_x", 2)
-	bottom.text = "E - Make snowball   |   Left click - Throw   |   Q - Drop"
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_bar.max_value = SANTA_HP
+	boss_bar.value = SANTA_HP
+	_style_boss_bar(boss_bar, Color(0.59, 0.12, 0.17), 2)
+
+	control_label = Label.new()
+	stats.add_child(control_label)
+	control_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	control_label.offset_top = -59.0
+	control_label.offset_bottom = -29.0
+	control_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	control_label.add_theme_font_size_override("font_size", 16)
+	control_label.add_theme_color_override("font_color", Color(0.93, 0.88, 0.75))
+	control_label.add_theme_color_override("font_shadow_color", Color.BLACK)
+	control_label.add_theme_constant_override("shadow_offset_x", 2)
+	control_label.add_theme_constant_override("shadow_offset_y", 2)
+	control_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	# Christmas-styled, blinking hint: visible only when the rifle is empty.
+	# It sits above the boss bar without covering the crosshair.
+	reload_hint_panel = PanelContainer.new()
+	reload_hint_panel.name = "EmptySnowReloadHint"
+	stats.add_child(reload_hint_panel)
+	reload_hint_panel.anchor_left = 0.5
+	reload_hint_panel.anchor_right = 0.5
+	reload_hint_panel.anchor_top = 1.0
+	reload_hint_panel.anchor_bottom = 1.0
+	reload_hint_panel.offset_left = -296.0
+	reload_hint_panel.offset_right = 296.0
+	reload_hint_panel.offset_top = -266.0
+	reload_hint_panel.offset_bottom = -188.0
+	reload_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var reload_style := StyleBoxFlat.new()
+	reload_style.bg_color = Color(0.055, 0.14, 0.105, 0.94)
+	reload_style.border_color = Color(0.85, 0.68, 0.32)
+	reload_style.set_border_width_all(2)
+	reload_style.set_corner_radius_all(7)
+	reload_style.content_margin_left = 18.0
+	reload_style.content_margin_right = 18.0
+	reload_style.content_margin_top = 9.0
+	reload_style.content_margin_bottom = 9.0
+	reload_hint_panel.add_theme_stylebox_override("panel", reload_style)
+	var reload_content := VBoxContainer.new()
+	reload_hint_panel.add_child(reload_content)
+	reload_content.add_theme_constant_override("separation", 3)
+	reload_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var empty_title := _label(reload_content, "OUT OF SNOW!", 22, Color(1.0, 0.36, 0.33))
+	empty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var reload_instructions := _label(reload_content, "LOOK AT SNOW AND PRESS E TO RELOAD", 17, Color(1.0, 0.92, 0.72))
+	reload_instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reload_hint_panel.hide()
+
 	ending_shade = ColorRect.new()
 	overlay.add_child(ending_shade)
 	ending_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -1185,6 +1270,92 @@ func _build_hud() -> void:
 			break
 	menu_btn.visible = not ending_menu_path.is_empty()
 	ending_panel.hide()
+	_build_victory_screen()
+
+func _build_victory_screen() -> void:
+	# Panel de cierre responsive: conserva la proporcion de la imagen a 1080p
+	# y en resoluciones menores. Los botones no tapan el logotipo.
+	victory_screen = Control.new()
+	victory_screen.name = "ChristmasIsOverScreen"
+	overlay.add_child(victory_screen)
+	victory_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	victory_screen.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	victory_image = TextureRect.new()
+	victory_image.name = "ChristmasIsOverArtwork"
+	victory_screen.add_child(victory_image)
+	victory_image.texture = VICTORY_ENDING_ART
+	victory_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	victory_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	victory_image.anchor_left = 0.05
+	victory_image.anchor_top = 0.025
+	victory_image.anchor_right = 0.95
+	victory_image.anchor_bottom = 0.82
+	victory_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var button_row := HBoxContainer.new()
+	button_row.name = "EndingActions"
+	victory_screen.add_child(button_row)
+	button_row.anchor_left = 0.25
+	button_row.anchor_right = 0.75
+	button_row.anchor_top = 0.87
+	button_row.anchor_bottom = 0.955
+	button_row.add_theme_constant_override("separation", 20)
+	button_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	victory_replay_btn = Button.new()
+	button_row.add_child(victory_replay_btn)
+	victory_replay_btn.text = "REPLAY BATTLE (R)"
+	victory_replay_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	victory_replay_btn.pressed.connect(_request_retry)
+	_style_ending_button(victory_replay_btn)
+
+	victory_menu_btn = Button.new()
+	button_row.add_child(victory_menu_btn)
+	victory_menu_btn.text = "MAIN MENU"
+	victory_menu_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	victory_menu_btn.pressed.connect(_return_to_menu)
+	_style_ending_button(victory_menu_btn)
+	victory_menu_btn.visible = not ending_menu_path.is_empty()
+
+	victory_screen.hide()
+
+func _style_ending_button(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", 19)
+	button.add_theme_color_override("font_color", Color(0.98, 0.91, 0.78))
+	button.add_theme_color_override("font_hover_color", Color(1.0, 0.96, 0.81))
+	button.add_theme_color_override("font_focus_color", Color(1.0, 0.96, 0.81))
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.06, 0.12, 0.09, 0.94)
+		style.border_color = Color(0.77, 0.59, 0.28)
+		if state == "hover" or state == "focus":
+			style.bg_color = Color(0.17, 0.25, 0.16, 0.98)
+			style.border_color = Color(0.98, 0.80, 0.43)
+		elif state == "pressed":
+			style.bg_color = Color(0.38, 0.08, 0.10, 0.98)
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(4)
+		style.content_margin_left = 16.0
+		style.content_margin_right = 16.0
+		style.content_margin_top = 11.0
+		style.content_margin_bottom = 11.0
+		button.add_theme_stylebox_override(state, style)
+
+func _style_boss_bar(bar: ProgressBar, fill_color: Color, rim: int) -> void:
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(0.085, 0.075, 0.078, 0.95)
+	back.border_color = Color(0.68, 0.57, 0.35, 0.90)
+	back.set_border_width_all(rim)
+	back.set_corner_radius_all(2)
+	bar.add_theme_stylebox_override("background", back)
+	var fill_style := StyleBoxFlat.new()
+	fill_style.bg_color = fill_color
+	fill_style.border_color = Color(0.90, 0.55, 0.38, 0.8)
+	fill_style.border_width_top = 1
+	fill_style.border_width_bottom = 1
+	fill_style.set_corner_radius_all(1)
+	bar.add_theme_stylebox_override("fill", fill_style)
 
 func _mat(color: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -1415,9 +1586,8 @@ func _rudolph_hit() -> void:
 	if not active or finished:
 		return
 	player_hits = PLAYER_HP
+	_show_damage_effect()
 	get_tree().call_group("makeshift_retro_fx", "pulse", 1.0, true)
-	flash.color.a = 0.5
-	create_tween().tween_property(flash, "color:a", 0.0, 0.45)
 	_update_hud()
 	_finish(false)
 
@@ -1517,7 +1687,8 @@ func _make_rifle(parent: Node3D) -> Node3D:
 func _begin_phase_two() -> void:
 	if phase_two or finished:
 		return
-	boss_music.fade_out(0.28)
+	# Al caer Santa hay silencio durante toda la transformación de Rudolph.
+	boss_music.stop_phase()
 	_stop_santa_voice()
 	_cancel_santa_attack()
 	active = false
@@ -1597,7 +1768,7 @@ func _begin_phase_two() -> void:
 	SNOW_PUFF.spawn(arena, arena.to_local(santa.global_position + Vector3.UP * 0.1), 32)
 	await get_tree().create_timer(0.65, false).timeout
 	var objective := player.get_node("HUD/Objective") as Label
-	objective.text = "DEFEAT RUDOLPH"
+	objective.text = "" # Boss names are shown above the large health bar.
 	air = AIR.new()
 	air.deer = rudolph
 	air.player = player
@@ -1609,8 +1780,9 @@ func _begin_phase_two() -> void:
 	air.cover_hit.connect(_laser_cover_hit)
 	arena.add_child(air)
 	await _rudolph_transformation()
-	air.begin_after_intro()
+	# Solo después de la cinemática comienza el combate y su música navideña.
 	boss_music.play_phase(2)
+	air.begin_after_intro()
 	boss_bar.show()
 	active = true
 	player.call("set_controls_enabled", true)
@@ -1865,7 +2037,6 @@ func _start_reload() -> void:
 	var ray: RayCast3D = player.interaction_ray
 	ray.force_raycast_update()
 	if not ray.is_colliding():
-		ammo_label.text = "Look at snow to reload"
 		return
 	var ground_hit: Object = ray.get_collider()
 	var snowy: bool = is_instance_valid(snow_ground) and ground_hit == snow_ground
@@ -1874,7 +2045,6 @@ func _start_reload() -> void:
 		# The actual snowdrifts are the only other permitted surface.
 		snowy = snowy or (str(ground_body.name).begins_with("Drift") and str(ground_body.get_parent().name) == "SnowDrifts")
 	if not snowy or ray.get_collision_normal().y < 0.55:
-		ammo_label.text = "Look at snow to reload"
 		return
 	reload_remaining = rifle_reload_duration
 	player.set("combat_reload_active", true)
@@ -1927,6 +2097,7 @@ func _dive_damage(melee: bool = false) -> void:
 		return
 	damage_grace = DAMAGE_GRACE
 	player_hits += 1
+	_show_damage_effect()
 	get_tree().call_group("makeshift_retro_fx", "pulse", 0.8, true)
 	_update_hud()
 	if player_hits >= PLAYER_HP:

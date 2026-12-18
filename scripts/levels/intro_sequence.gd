@@ -2,13 +2,17 @@ extends Node3D
 ## Intro del nivel 1. Envuelve el prototipo 05 sin modificar sus escenas.
 signal intro_finished
 const ESCAPE_AVALANCHE = preload("res://scripts/levels/escape_avalanche.gd")
+const CHRISTMAS_LOGO: Texture2D = preload("res://assets/ui/makeshift_christmas_logo.png")
+const INTRO_TITLE_CHIME: AudioStream = preload("res://assets/audio/forest_sleigh_bell.wav")
 const ATTENTION_GLINT = preload("res://scripts/components/attention_glint.gd")
 var escape_avalanche: ESCAPE_AVALANCHE
 const REINDEER_ART = preload("res://scenes/art/characters/reindeer.tscn")
 const ELF_ART = preload("res://scenes/art/characters/fallen_elf.tscn")
 const HAND = preload("res://scenes/art/player/elf_hand.tscn")
 const FINAL_COMBAT = preload("res://scripts/levels/santa_combat.gd")
+const BOSS_MUSIC = preload("res://scripts/levels/boss_music.gd")
 var final_combat: Node3D
+var shared_final_music: BOSS_MUSIC
 var final_pending: bool = false
 # Solo guardamos los indicadores visibles al comenzar la cinemática.
 var intro_hidden_previews: Array[MeshInstance3D] = []
@@ -48,12 +52,10 @@ var dialogue_panel: PanelContainer
 var dialogue_label: Label
 var title_card: CenterContainer
 
-# Comentarios contextuales que solo aparecen una vez al acercarse a cada punto.
+# Las pistas del camino se activan al acercarse; Santa y Rudolph hablan en la cinemática.
 var proximity_dialogues_enabled := false
 var proximity_dialogue_active := false
 var proximity_dialogue_queue: Array[String] = []
-var santa_comment_triggered := false
-var rudolph_comment_triggered := false
 var dark_path_comment_triggered := false
 var hint_stage := -1
 var hint_power_stage := -1
@@ -105,21 +107,13 @@ func _physics_process(_delta: float) -> void:
 	# Start only after the elf crosses back into the original crash clearing.
 	if player.global_position.z >= -3.8:
 		final_pending = true
+		# El encuentro empieza sin música; la pista arranca al habilitar el combate.
+		_prepare_final_battle_silence()
 		_start_final_combat.call_deferred()
 
 func _update_proximity_dialogues() -> void:
 	if GameState.phase != GameState.Phase.ASCENT or GameState.level_01_completed:
 		return
-
-	var santa := clearing.get_node_or_null("Sleigh/SantaIntroModel") as Node3D
-	if not santa_comment_triggered and _is_player_near(santa, 2.45):
-		santa_comment_triggered = true
-		_queue_proximity_dialogue("Oh no, Santa...")
-
-	var rudolph := props.get_node_or_null("Rudolph") as Node3D
-	if not rudolph_comment_triggered and _is_player_near(rudolph, 2.35):
-		rudolph_comment_triggered = true
-		_queue_proximity_dialogue("Rudolph...")
 
 	var held := player.get("held_item") as Node3D
 	var carrying_lights: bool = false
@@ -158,7 +152,7 @@ func _update_puzzle_thoughts(delta: float) -> void:
 		return
 	var line := ""
 	if stage < 7:
-		var thoughts: Array[String] = ["A snowman... maybe I could bring a little Christmas back to this place.", "Something about those snowballs looks familiar.", "He's starting to look like a proper snowman.", "He's missing something right in the middle of his face...", "He looks rather lonely without arms.", "One arm looks a little odd on its own.", "Even a snowman could use something warm."]
+		var thoughts: Array[String] = ["A snowman... maybe I could bring a little Christmas back to this place.", "Something about those snowballs looks familiar.", "He's starting to look like a proper snowman.", "Something is still missing... Maybe I should look around.", "He looks rather lonely without arms.", "One arm looks a little odd on its own.", "Even a snowman could use something warm."]
 		line = thoughts[stage]
 	else:
 		match pstage:
@@ -199,9 +193,20 @@ func _play_next_proximity_dialogue() -> void:
 		await get_tree().create_timer(0.18, false).timeout
 		_play_next_proximity_dialogue.call_deferred()
 
+# Llegada a Santa y Rudolph: detener el tema del villano y preparar el
+# reproductor compartido SIN iniciar música durante la cinemática.
+func _prepare_final_battle_silence() -> void:
+	GameState.stop_villain_music(0.0)
+	if not is_instance_valid(shared_final_music):
+		shared_final_music = BOSS_MUSIC.new()
+		shared_final_music.name = "SharedFinalBattleMusic"
+		add_child(shared_final_music)
+	shared_final_music.stop_phase()
+
 func _start_final_combat() -> void:
 	if not is_inside_tree():
 		return
+	_prepare_final_battle_silence()
 	GameState.phase = GameState.Phase.COMBAT
 	# Keep a non-combat object, if any, in the world rather than deleting it.
 	var held := player.get("held_item") as Node3D
@@ -240,6 +245,7 @@ func _spawn_final_combat(retry: bool = false) -> void:
 	controller.snowman_target = clearing.get_node_or_null("Snowman") as Node3D
 	controller.fallen_rudolph = props.get_node_or_null("Rudolph") as Node3D
 	controller.play_intro = not retry
+	controller.shared_boss_music = shared_final_music
 	for child_name in ["Arena", "Projectiles"]:
 		var child := Node3D.new()
 		child.name = child_name
@@ -290,58 +296,10 @@ func _process(delta: float) -> void:
 
 func _build_intro_ui() -> void:
 	var overlay := $IntroOverlay as CanvasLayer
+	dialogue_panel = preload("res://scripts/ui/dialogue_style.gd").build(overlay, "IntroDialogue", "ELF")
+	dialogue_label = dialogue_panel.get_node("Content/Line") as Label
 
-	# Subtítulos discretos en la parte inferior, con un borde navideño sutil.
-	dialogue_panel = PanelContainer.new()
-	dialogue_panel.name = "IntroDialogue"
-	dialogue_panel.anchor_left = 0.20
-	dialogue_panel.anchor_right = 0.80
-	dialogue_panel.anchor_top = 0.84
-	dialogue_panel.anchor_bottom = 0.94
-	dialogue_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dialogue_panel.modulate = Color(1, 1, 1, 0)
-	dialogue_panel.hide()
-	var dialogue_style := StyleBoxFlat.new()
-	dialogue_style.bg_color = Color("0c1c17df")
-	dialogue_style.border_color = Color("b99a58")
-	dialogue_style.set_border_width_all(1)
-	dialogue_style.border_width_bottom = 3
-	dialogue_style.set_corner_radius_all(9)
-	dialogue_style.content_margin_left = 22.0
-	dialogue_style.content_margin_right = 22.0
-	dialogue_style.content_margin_top = 10.0
-	dialogue_style.content_margin_bottom = 10.0
-	dialogue_panel.add_theme_stylebox_override("panel", dialogue_style)
-	overlay.add_child(dialogue_panel)
-
-	dialogue_label = Label.new()
-	dialogue_label.name = "Line"
-	dialogue_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	dialogue_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	dialogue_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	dialogue_label.add_theme_font_size_override("font_size", 32)
-	dialogue_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.82))
-	dialogue_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
-	dialogue_label.add_theme_constant_override("shadow_offset_x", 2)
-	dialogue_label.add_theme_constant_override("shadow_offset_y", 2)
-	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 4)
-	dialogue_panel.add_child(stack)
-	var speaker := Label.new()
-	speaker.text = "❄  ELF  ❄"
-	speaker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	speaker.add_theme_font_size_override("font_size", 19)
-	speaker.add_theme_color_override("font_color", Color("e5bf76"))
-	stack.add_child(speaker)
-	dialogue_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	stack.add_child(dialogue_label)
-	var accent := ColorRect.new()
-	accent.color = Color("a83d45")
-	accent.custom_minimum_size.y = 2.0
-	accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(accent)
-
-	# Tarjeta de título centrada: dorado y rojo con contorno verde oscuro.
+	# La imagen original del logotipo se usa sin redibujarla ni superponer texto.
 	title_card = CenterContainer.new()
 	title_card.name = "IntroTitleCard"
 	title_card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -350,33 +308,17 @@ func _build_intro_ui() -> void:
 	title_card.hide()
 	overlay.add_child(title_card)
 
-	var title_stack := VBoxContainer.new()
-	title_stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	title_stack.add_theme_constant_override("separation", 0)
-	title_card.add_child(title_stack)
-
-	var makeshift := Label.new()
-	makeshift.text = "MAKESHIFT"
-	makeshift.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	makeshift.add_theme_font_size_override("font_size", 68)
-	makeshift.add_theme_color_override("font_color", Color(1.0, 0.82, 0.43))
-	_style_title_label(makeshift)
-	title_stack.add_child(makeshift)
-
-	var christmas := Label.new()
-	christmas.text = "CHRISTMAS"
-	christmas.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	christmas.add_theme_font_size_override("font_size", 78)
-	christmas.add_theme_color_override("font_color", Color(0.91, 0.16, 0.20))
-	_style_title_label(christmas)
-	title_stack.add_child(christmas)
-
-func _style_title_label(label: Label) -> void:
-	label.add_theme_color_override("font_outline_color", Color(0.025, 0.12, 0.075, 1.0))
-	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.88))
-	label.add_theme_constant_override("shadow_offset_x", 5)
-	label.add_theme_constant_override("shadow_offset_y", 5)
+	var title_logo := TextureRect.new()
+	title_logo.name = "MakeshiftChristmasLogo"
+	title_logo.texture = CHRISTMAS_LOGO
+	title_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	title_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	title_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# En 1920x1080 ocupa aprox. 78% del ancho, sin recortar la imagen.
+	var logo_width: float = minf(get_viewport().get_visible_rect().size.x * 0.78, 1490.0)
+	var logo_height: float = logo_width * 682.0 / 2048.0
+	title_logo.custom_minimum_size = Vector2(logo_width, logo_height)
+	title_card.add_child(title_logo)
 
 func _show_intro_dialogue(line: String, hold_time: float = 1.8) -> void:
 	if not is_instance_valid(dialogue_panel) or not is_instance_valid(dialogue_label):
@@ -398,6 +340,15 @@ func _show_intro_title() -> void:
 		return
 	title_card.show()
 	title_card.modulate.a = 0.0
+	# La campanita suena al aparecer el logotipo; no depende de la cámara 3D.
+	var title_chime := AudioStreamPlayer.new()
+	title_chime.name = "MakeshiftTitleChime"
+	title_chime.stream = INTRO_TITLE_CHIME
+	title_chime.volume_db = 1.0
+	if AudioServer.get_bus_index("SFX") >= 0:
+		title_chime.bus = &"SFX"
+	add_child(title_chime)
+	title_chime.play()
 	var fade_in := create_tween()
 	fade_in.tween_property(title_card, "modulate:a", 1.0, 0.85).set_trans(Tween.TRANS_SINE)
 	await fade_in.finished
@@ -406,6 +357,7 @@ func _show_intro_title() -> void:
 	fade_out.tween_property(title_card, "modulate:a", 0.0, 1.0).set_trans(Tween.TRANS_SINE)
 	await fade_out.finished
 	title_card.hide()
+	title_chime.queue_free()
 
 func _run_crash_then_wakeup() -> void:
 	# The sleigh flew diagonally offscreen and exploded in the MAIN MENU.
@@ -465,13 +417,15 @@ func _run_intro() -> void:
 	if not bool(escape_avalanche.get("finished")):
 		await escape_avalanche.settled
 	await get_tree().create_timer(0.40, false).timeout
+	# La cámara mira a Rudolph: su nombre aparece DURANTE la cinemática,
+	# no como comentario al acercarse después.
 	await _look_at_point(Vector3(2.7, 0.35, -0.9), 0.85)
-	# Rudolph y los elfos abatidos, luego Santa sobre el trineo.
-	await get_tree().create_timer(0.85, false).timeout
+	await _show_intro_dialogue("Rudolph...", 1.6)
+	# Después muestra a los duendes caídos y finalmente a Santa.
 	await _look_at_point(Vector3(-1.7, 0.35, 1.1), 0.85)
-	await get_tree().create_timer(0.75, false).timeout
+	await get_tree().create_timer(0.55, false).timeout
 	await _look_at_point(Vector3(-3.4, 1.25, 0.08), 0.9)
-	await get_tree().create_timer(1.2, false).timeout
+	await _show_intro_dialogue("Oh no, Santa...", 1.8)
 	# El saco en la cima es el último punto de atención.
 	await _look_at_point(bag.global_position, 1.25)
 	await _show_intro_dialogue("Well, never mind. I'll have to put together a makeshift Christmas. For Santa!", 2.8)

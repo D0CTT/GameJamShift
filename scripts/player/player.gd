@@ -68,6 +68,14 @@ func _unhandled_input(event: InputEvent) -> void:
 				fist_attack.call("request_punch")
 				get_viewport().set_input_as_handled()
 				return
+	# Q is independent from mouse-capture state; only disabled cinematics
+	# prevent dropping. This also handles a custom drop_item binding.
+	var pressed_q: bool = event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_Q or event.keycode == KEY_Q)
+	var pressed_mapped_drop: bool = InputMap.has_action("drop_item") and event.is_action_pressed("drop_item")
+	if pressed_q or pressed_mapped_drop:
+		drop_requested = true
+		get_viewport().set_input_as_handled()
+		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
@@ -76,11 +84,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-85.0), deg_to_rad(85.0))
 	if event.is_action_pressed("interact"):
 		try_interact()
-	if InputMap.has_action("drop_item"):
-		if event.is_action_pressed("drop_item"):
-			drop_requested = true
-	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_Q:
-		drop_requested = true
 
 
 func _physics_process(delta: float) -> void:
@@ -110,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if drop_requested:
 		drop_requested = false
-		if can_move:
+		if controls_enabled:
 			drop_held_item()
 
 
@@ -277,19 +280,28 @@ func revive_from_fall(spawn_position: Vector3, spawn_yaw: float = 0.0, head_pitc
 
 
 func try_interact() -> void:
+	# Cabin-only assistance: hanging a stocking should not require hitting the
+	# tiny hook exactly. Other levels retain their normal ray interaction.
+	var scene: Node = get_tree().current_scene
+	if is_instance_valid(scene) and scene.has_method("try_cabin_context_interact"):
+		if bool(scene.call("try_cabin_context_interact", self, true)):
+			return
 	interaction_ray.force_raycast_update()
-	if not interaction_ray.is_colliding():
-		return
-	var target: Object = interaction_ray.get_collider()
-	if not is_instance_valid(target):
-		return
-	if target.has_method("interact_with_player"):
-		target.call("interact_with_player", self)
-	elif target.has_method("interact"):
-		# Compatibilidad con el contrato anterior sin argumentos.
-		target.call("interact")
-	elif is_instance_valid(exploration_snowballs):
-		exploration_snowballs.call("try_form_from_ground", target)
+	if interaction_ray.is_colliding():
+		var target: Object = interaction_ray.get_collider()
+		if is_instance_valid(target):
+			if target.has_method("interact_with_player"):
+				target.call("interact_with_player", self)
+				return
+			if target.has_method("interact"):
+				target.call("interact")
+				return
+	# If scenery occludes a boot on the floor, allow a nearby focused pickup.
+	if is_instance_valid(scene) and scene.has_method("try_cabin_context_interact"):
+		if bool(scene.call("try_cabin_context_interact", self, false)):
+			return
+	if is_instance_valid(exploration_snowballs) and interaction_ray.is_colliding():
+		exploration_snowballs.call("try_form_from_ground", interaction_ray.get_collider())
 
 
 func try_pickup(item: Node3D) -> bool:
@@ -330,68 +342,73 @@ func set_controls_enabled(value: bool) -> void:
 		velocity.z = 0.0
 
 
-# Q deja la pieza delante del duende, sobre una superficie válida.
-# Se conserva StaticBody3D: no hay caída ni rodamiento físicos todavía.
+# Q must work with every regular carried pickup, including the matchbox.
+# We do not abort because a collider was missing or the room was crowded.
+# The item always goes back into the level and becomes collectible again.
 func drop_held_item() -> void:
 	if is_instance_valid(placement_delegate) and placement_delegate.has_method("try_drop_carried"):
 		if bool(placement_delegate.call("try_drop_carried", self)):
 			return
-	if not is_instance_valid(held_item) or not is_instance_valid(pickup_parent):
-		return
-	var item := held_item as StaticBody3D
+	var item: Node3D = held_item
 	if not is_instance_valid(item) or not item.has_method("set_returned"):
 		return
-	var shape_node := item.get_node_or_null("CollisionShape3D") as CollisionShape3D
-	if shape_node == null or shape_node.shape == null:
+	var parent: Node3D = pickup_parent
+	if not is_instance_valid(parent) or not parent.is_inside_tree():
+		var scene: Node = get_tree().current_scene
+		if is_instance_valid(scene):
+			parent = scene.get_node_or_null("WorldItems") as Node3D
+	if not is_instance_valid(parent):
+		parent = get_tree().current_scene as Node3D
+	if not is_instance_valid(parent):
 		return
 
-	# Recuperar la orientación original de la pieza, no la inclinación de la cámara.
-	var drop_basis: Basis = pickup_parent.global_transform.basis * pickup_transform.basis
-	var shape_offset := Transform3D(drop_basis, Vector3.ZERO) * shape_node.transform
-	var bounds: AABB = shape_offset * shape_node.shape.get_debug_mesh().get_aabb()
-	var extent: float = maxf(maxf(absf(bounds.position.x), absf(bounds.end.x)), maxf(absf(bounds.position.z), absf(bounds.end.z)))
-	var distance: float = maxf(0.75, 0.25 + extent + 0.12)
 	var forward: Vector3 = -global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	var space := get_world_3d().direct_space_state
-	var mask: int = collision_mask | interaction_ray.collision_mask
-	var exclude_rids: Array[RID] = [get_rid(), item.get_rid()]
-
-	# Buscar suelo y comprobar que no se atraviesan muros ni se solapan cuerpos.
-	var offsets: Array[float] = [0.0, 0.2, 0.4]
-	for extra in offsets:
-		var ahead: Vector3 = global_position + forward * (distance + extra)
-		var floor_query := PhysicsRayQueryParameters3D.create(ahead + Vector3.UP * 0.45, ahead - Vector3.UP * 1.5, mask, exclude_rids)
-		var floor_hit := space.intersect_ray(floor_query)
+	var right: Vector3 = global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	# Try an unobstructed area first; crowded cabins still permit Q via fallback.
+	var directions: Array[Vector3] = [
+		forward, (forward + right).normalized(), (forward - right).normalized(),
+		right, -right, -forward,
+	]
+	var chosen_position: Vector3 = global_position + right * 0.47 + forward * 0.31
+	chosen_position.y = global_position.y + 0.20
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var exclude_rids: Array[RID] = [get_rid()]
+	for direction in directions:
+		var candidate: Vector3 = global_position + direction * 0.92
+		var wall_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			global_position + Vector3.UP * 0.42,
+			candidate + Vector3.UP * 0.42,
+			collision_mask,
+			exclude_rids
+		)
+		if not space.intersect_ray(wall_query).is_empty():
+			continue
+		var floor_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			candidate + Vector3.UP * 1.30,
+			candidate - Vector3.UP * 2.00,
+			collision_mask,
+			exclude_rids
+		)
+		var floor_hit: Dictionary = space.intersect_ray(floor_query)
 		if floor_hit.is_empty():
 			continue
-		var floor_normal: Vector3 = floor_hit["normal"]
-		if floor_normal.y < 0.7:
+		var normal: Vector3 = floor_hit["normal"]
+		if normal.y < 0.7:
 			continue
 		var floor_position: Vector3 = floor_hit["position"]
-		var drop_position: Vector3 = floor_position - Vector3.UP * bounds.position.y + Vector3.UP * 0.025
-		var drop_transform := Transform3D(drop_basis, drop_position)
+		chosen_position = floor_position + Vector3.UP * 0.19
+		break
 
-		var path_end: Vector3 = drop_position + bounds.get_center()
-		var path_start := Vector3(global_position.x, path_end.y, global_position.z)
-		var path_query := PhysicsRayQueryParameters3D.create(path_start, path_end, mask, exclude_rids)
-		if not space.intersect_ray(path_query).is_empty():
-			continue
-
-		var overlap := PhysicsShapeQueryParameters3D.new()
-		overlap.shape = shape_node.shape
-		overlap.transform = drop_transform * shape_node.transform
-		overlap.collision_mask = mask
-		overlap.exclude = [item.get_rid()]
-		if not space.intersect_shape(overlap, 1).is_empty():
-			continue
-
-		item.reparent(pickup_parent, false)
-		item.global_transform = drop_transform
-		item.call("set_returned")
-		held_item = null
-		pickup_parent = null
-		held_item_changed.emit(null)
-		return
-	# Si no hay espacio seguro, conservar la pieza en las manos.
+	# Original pickup rotation is preserved, but never its camera position.
+	var world_basis: Basis = parent.global_transform.basis * pickup_transform.basis
+	item.reparent(parent, true)
+	item.global_transform = Transform3D(world_basis, chosen_position)
+	item.call("set_returned")
+	held_item = null
+	pickup_parent = null
+	drop_requested = false
+	held_item_changed.emit(null)

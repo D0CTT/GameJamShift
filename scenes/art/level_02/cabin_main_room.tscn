@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://d23wdcepx5ks8" path="res://scripts/components/cabin_action.gd" id="ext1"]
 [ext_resource type="Script" uid="uid://dbmcuvurhux5l" path="res://scripts/components/pickup.gd" id="ext2"]
-[ext_resource type="PackedScene" uid="uid://di7etjvs6vr2m" path="res://assets/models/level_02/calcetin_godot_3d.glb" id="ext3"]
 [ext_resource type="Script" uid="uid://c1k5mpsy3q8c1" path="res://scripts/components/destructible.gd" id="ext4"]
 [ext_resource type="PackedScene" path="res://scenes/art/level_02/cabinstockingvisual.tscn" id="ext5"]
+[ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_fireplace_detail.tscn" id="ext9"]
 
 [sub_resource type="StandardMaterial3D" id="Sub0001"]
 albedo_color = Color(0.29, 0.045, 0.075, 1)
@@ -100,37 +100,65 @@ size = Vector3(1.35, 0.11, 0.34)
 material = SubResource("Sub0014")
 size = Vector3(0.1, 0.36, 0.1)
 
+
+[sub_resource type="StandardMaterial3D" id="ServingFabric"]
+albedo_color = Color(0.35, 0.048, 0.07, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="ServingClothMesh"]
+material = SubResource("ServingFabric")
+size = Vector3(0.99, 0.014, 0.57)
+
+[sub_resource type="BoxMesh" id="ServingClothGoldEdge"]
+material = SubResource("Sub0003")
+size = Vector3(0.020, 0.016, 0.57)
+
+[sub_resource type="CylinderMesh" id="StockingPegGold"]
+material = SubResource("Sub0003")
+top_radius = 0.036
+bottom_radius = 0.041
+height = 0.50
+radial_segments = 10
+
 [node name="MainRoom" type="Node3D" unique_id=1278194227]
 
 [node name="Rug" type="MeshInstance3D" parent="." unique_id=2078697936]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.35, 0.085, -7.55)
 mesh = SubResource("Sub0002")
 
 [node name="RugStripe0" type="MeshInstance3D" parent="." unique_id=1669094522]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.095, -7.55)
 mesh = SubResource("Sub0004")
 
 [node name="RugStripe1" type="MeshInstance3D" parent="." unique_id=666491690]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, 0.095, -7.55)
 mesh = SubResource("Sub0006")
 
 [node name="RugStripe2" type="MeshInstance3D" parent="." unique_id=1339838839]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.07, 0.095, -7.55)
 mesh = SubResource("Sub0004")
 
 [node name="RugStripe3" type="MeshInstance3D" parent="." unique_id=1484330366]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.38, 0.095, -7.55)
 mesh = SubResource("Sub0006")
 
 [node name="RugStripe4" type="MeshInstance3D" parent="." unique_id=1047391332]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.69, 0.095, -7.55)
 mesh = SubResource("Sub0004")
 
 [node name="RugStripe5" type="MeshInstance3D" parent="." unique_id=1755744628]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0.095, -7.55)
 mesh = SubResource("Sub0006")
 
 [node name="RugStripe6" type="MeshInstance3D" parent="." unique_id=1939860587]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.31, 0.095, -7.55)
 mesh = SubResource("Sub0004")
 
@@ -141,34 +169,41 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.97, 0.5, -9.25)
 shape = SubResource("Sub0007")
 
 [node name="Visual" type="MeshInstance3D" parent="FireplaceBase" unique_id=1735926670]
+visible = false
 mesh = SubResource("Sub0009")
 
 [node name="HearthOpening" type="MeshInstance3D" parent="." unique_id=1783575879]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.57, 0.38, -9.25)
 mesh = SubResource("Sub0011")
 
 [node name="HearthMantel" type="MeshInstance3D" parent="." unique_id=963336468]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.85, 1.18, -9.25)
 mesh = SubResource("Sub0013")
 
 [node name="Log0" type="MeshInstance3D" parent="." unique_id=452388085]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.52, 0.19, -9.65)
 mesh = SubResource("Sub0015")
 
 [node name="Log1" type="MeshInstance3D" parent="." unique_id=495836212]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.52, 0.19, -9.43)
 mesh = SubResource("Sub0015")
 
 [node name="Log2" type="MeshInstance3D" parent="." unique_id=1464860904]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.52, 0.19, -9.21)
 mesh = SubResource("Sub0015")
 
 [node name="Log3" type="MeshInstance3D" parent="." unique_id=1954961136]
+visible = false
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.52, 0.19, -8.99)
 mesh = SubResource("Sub0015")
 
 [node name="StockingHook0" type="StaticBody3D" parent="." unique_id=1779894435]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.71, 1.65, -9.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.07, 1.65, -9.8)
 script = ExtResource("ext1")
 action_id = &"hook_0"
 
@@ -181,7 +216,7 @@ visible = false
 mesh = SubResource("Sub0017")
 
 [node name="StockingHook1" type="StaticBody3D" parent="." unique_id=1223573037]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.71, 1.65, -9.27)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.07, 1.65, -9.27)
 script = ExtResource("ext1")
 action_id = &"hook_1"
 
@@ -194,7 +229,7 @@ visible = false
 mesh = SubResource("Sub0017")
 
 [node name="StockingHook2" type="StaticBody3D" parent="." unique_id=256273361]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.71, 1.65, -8.74)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.07, 1.65, -8.74)
 script = ExtResource("ext1")
 action_id = &"hook_2"
 
@@ -207,7 +242,7 @@ visible = false
 mesh = SubResource("Sub0017")
 
 [node name="StockingPickup0" type="StaticBody3D" parent="." unique_id=295137876]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.55, 0.16, -6.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.62, 1.35, -5.35)
 script = ExtResource("ext2")
 item_id = &"cabin_stocking_0"
 
@@ -216,11 +251,11 @@ shape = SubResource("Sub0018")
 
 [node name="Visual" type="Node3D" parent="StockingPickup0" unique_id=729054321]
 
-[node name="Model" parent="StockingPickup0/Visual" unique_id=630810692 instance=ExtResource("ext3")]
-transform = Transform3D(0.2003916, 0.08096346, 0.07866463, -0.08615951, 0.21325229, 0, -0.07293658, -0.029468287, 0.2161293, 0, 0, 0)
+[node name="Model" parent="StockingPickup0/Visual" unique_id=630810692 instance=ExtResource("ext5")]
+rotation_degrees = Vector3(0, 0, 0)
 
 [node name="StockingPickup1" type="StaticBody3D" parent="." unique_id=1626445465]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0.16, -8.25)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.98, 1.66, -5.16)
 script = ExtResource("ext2")
 item_id = &"cabin_stocking_1"
 
@@ -229,11 +264,11 @@ shape = SubResource("Sub0018")
 
 [node name="Visual" type="Node3D" parent="StockingPickup1" unique_id=1903197615]
 
-[node name="Model" parent="StockingPickup1/Visual" unique_id=272521445 instance=ExtResource("ext3")]
-transform = Transform3D(0.18198523, -0.12742744, -0.05952838, 0.13192259, 0.18840498, 0, 0.0487628, -0.034144077, 0.22216295, 0, 0, 0)
+[node name="Model" parent="StockingPickup1/Visual" unique_id=272521445 instance=ExtResource("ext5")]
+rotation_degrees = Vector3(0, 0, 0)
 
 [node name="StockingPickup2" type="StaticBody3D" parent="." unique_id=1665768311]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.95, 0.16, -9.15)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.96, 1.68, -7.28)
 script = ExtResource("ext2")
 item_id = &"cabin_stocking_2"
 
@@ -242,11 +277,11 @@ shape = SubResource("Sub0018")
 
 [node name="Visual" type="Node3D" parent="StockingPickup2" unique_id=1609205558]
 
-[node name="Model" parent="StockingPickup2/Visual" unique_id=450379144 instance=ExtResource("ext3")]
-transform = Transform3D(0.1791838, 0.058220346, 0.13192259, -0.07107391, 0.21874301, 0, -0.12546584, -0.04076632, 0.18840498, 0, 0, 0)
+[node name="Model" parent="StockingPickup2/Visual" unique_id=450379144 instance=ExtResource("ext5")]
+rotation_degrees = Vector3(0, 0, 0)
 
 [node name="StockingTarget0" type="StaticBody3D" parent="." unique_id=144982319]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.43, 1.4, -9.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.06, 1.4, -9.8)
 visible = false
 collision_layer = 0
 collision_mask = 0
@@ -262,7 +297,7 @@ shape = SubResource("Sub0019")
 transform = Transform3D(0.9702957, -0.2419219, 0, 0.2419219, 0.9702957, 0, 0, 0, 1, 0.11, -0.08, 0.02)
 
 [node name="StockingTarget1" type="StaticBody3D" parent="." unique_id=1419622421]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.43, 1.4, -9.27)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.06, 1.4, -9.27)
 visible = false
 collision_layer = 0
 collision_mask = 0
@@ -278,7 +313,7 @@ shape = SubResource("Sub0019")
 transform = Transform3D(0.9945219, -0.104528464, 0, 0.104528464, 0.9945219, 0, 0, 0, 1, 0.1, -0.07, 0.02)
 
 [node name="StockingTarget2" type="StaticBody3D" parent="." unique_id=1608014196]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.43, 1.4, -8.74)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.06, 1.4, -8.74)
 visible = false
 collision_layer = 0
 collision_mask = 0
@@ -294,35 +329,38 @@ shape = SubResource("Sub0019")
 transform = Transform3D(0.95105654, -0.309017, 0, 0.309017, 0.95105654, 0, 0, 0, 1, 0.12, -0.08, 0.02)
 
 [node name="Table" type="MeshInstance3D" parent="." unique_id=505401112]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.27, 0.54, -9.3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.38, 0.54, -5.2)
 mesh = SubResource("Sub0020")
 
 [node name="TableLeg52" type="MeshInstance3D" parent="." unique_id=259468888]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0.24, -9.57)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.96, 0.24, -5.47)
 mesh = SubResource("Sub0021")
 
 [node name="TableLeg53" type="MeshInstance3D" parent="." unique_id=995471613]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.85, 0.24, -9.03)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.96, 0.24, -4.93)
 mesh = SubResource("Sub0021")
 
 [node name="TableLeg54" type="MeshInstance3D" parent="." unique_id=2028895767]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.69, 0.24, -9.57)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.24, -5.47)
 mesh = SubResource("Sub0021")
 
 [node name="TableLeg55" type="MeshInstance3D" parent="." unique_id=1460184297]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.69, 0.24, -9.03)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0.24, -4.93)
 mesh = SubResource("Sub0021")
 
 [node name="Bench" type="MeshInstance3D" parent="." unique_id=422651069]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.82, 0.38, -10.15)
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.10, 0.38, -10.88)
 mesh = SubResource("Sub0022")
 
 [node name="BenchLeg0" type="MeshInstance3D" parent="." unique_id=1458313841]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 0.18, -10.15)
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 0.18, -10.88)
 mesh = SubResource("Sub0023")
 
 [node name="BenchLeg1" type="MeshInstance3D" parent="." unique_id=2101355931]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.34, 0.18, -10.15)
+visible = false
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.62, 0.18, -10.88)
 mesh = SubResource("Sub0023")
 
 [node name="RoomCeilingLight" type="OmniLight3D" parent="." unique_id=969617192]
@@ -330,3 +368,29 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 2.45, -7.7)
 light_color = Color(1, 0.78, 0.58, 1)
 light_energy = 0.1
 omni_range = 9.0
+
+[node name="DetailedStoneFireplace" parent="." instance=ExtResource("ext9")]
+position = Vector3(-3.05, 0, -9.25)
+
+
+[node name="ServingCloth" type="MeshInstance3D" parent="."]
+position = Vector3(2.38, 0.614, -5.2)
+mesh = SubResource("ServingClothMesh")
+
+[node name="ServingClothEdgeLeft" type="MeshInstance3D" parent="."]
+position = Vector3(1.91, 0.623, -5.2)
+mesh = SubResource("ServingClothGoldEdge")
+
+[node name="ServingClothEdgeRight" type="MeshInstance3D" parent="."]
+position = Vector3(2.85, 0.623, -5.2)
+mesh = SubResource("ServingClothGoldEdge")
+
+[node name="StockingPegRight" type="MeshInstance3D" parent="."]
+position = Vector3(3.10, 1.66, -5.16)
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("StockingPegGold")
+
+[node name="StockingPegLeft" type="MeshInstance3D" parent="."]
+position = Vector3(-3.10, 1.68, -7.28)
+rotation_degrees = Vector3(0, 0, 90)
+mesh = SubResource("StockingPegGold")

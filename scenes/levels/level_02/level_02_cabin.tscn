@@ -1,5 +1,6 @@
 [gd_scene load_steps=5 format=3]
 
+[ext_resource type="Script" path="res://scripts/components/surface_footsteps.gd" id="surface_steps"]
 [ext_resource type="Script" path="res://scripts/levels/level_02_cabin.gd" id="1_script"]
 [ext_resource type="PackedScene" path="res://scenes/art/level_02/cabin_environment.tscn" id="2_art"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="3_player"]
@@ -80,3 +81,8 @@ mouse_filter = 2
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
+
+[node name="SurfaceFootsteps" type="Node3D" parent="."]
+script = ExtResource("surface_steps")
+target_path = NodePath("../Player")
+area = 0
