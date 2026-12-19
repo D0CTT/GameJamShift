@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://dc5schjnk0k0o"]
 
+[ext_resource type="Script" path="res://scripts/components/scene_polish.gd" id="scene_polish"]
+
 [ext_resource type="Script" uid="uid://cqwb3ctw46r58" path="res://scripts/levels/level_03_chase.gd" id="1"]
 [ext_resource type="PackedScene" uid="uid://o4i8647lr7b0" path="res://scenes/player/player.tscn" id="2"]
 [ext_resource type="Script" uid="uid://biu8che15riaq" path="res://scripts/levels/level_03_track.gd" id="3"]
@@ -106,3 +108,7 @@ theme_override_font_sizes/font_size = 30
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
+
+[node name="ScenePolish" type="Node3D" parent="."]
+script = ExtResource("scene_polish")
+level_id = 3

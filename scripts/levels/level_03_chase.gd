@@ -1,4 +1,5 @@
 extends Node3D
+const GAMEPAD = preload("res://scripts/input/gamepad_controls.gd")
 
 enum Stage { APPROACH, GLIMPSE, CHASE, IMPACT, ESCAPED, DEFEAT, DESCENT }
 
@@ -65,6 +66,9 @@ var chain_visual: Node3D
 var chain_handle: Node3D
 var pull_count: int = 0
 var next_pull_key: Key = KEY_E
+# Trigger edge detection: holding LT/RT must not count as repeated pulls.
+var chain_l2_held: bool = false
+var chain_r2_held: bool = false
 var chain_pull_until: float = 0.0
 var chain_tween: Tween
 var chain_prompt: PanelContainer
@@ -217,6 +221,30 @@ func _physics_process(delta: float) -> void:
 				_travel(2, CABIN)
 
 func _input(event: InputEvent) -> void:
+	# Alternate the physical triggers during the chase: L2/LT, then R2/RT.
+	# These are analogue axes, not face buttons. Only count a new pull after
+	# the trigger has been released, so a held trigger never spams the gate.
+	if event is InputEventJoypadMotion:
+		var trigger_event := event as InputEventJoypadMotion
+		if trigger_event.axis == JOY_AXIS_TRIGGER_LEFT or trigger_event.axis == JOY_AXIS_TRIGGER_RIGHT:
+			var is_left: bool = trigger_event.axis == JOY_AXIS_TRIGGER_LEFT
+			var pressed_now: bool = trigger_event.axis_value >= 0.62
+			var held_before: bool = chain_l2_held if is_left else chain_r2_held
+			if trigger_event.axis_value <= 0.38 or pressed_now:
+				if is_left:
+					chain_l2_held = pressed_now
+				else:
+					chain_r2_held = pressed_now
+			if pressed_now and not held_before and stage == Stage.CHASE and _near_chain():
+				get_viewport().set_input_as_handled()
+				_try_pull_chain(KEY_E if is_left else KEY_Q)
+				return
+	if event.is_action_pressed("retry_game") and stage == Stage.DEFEAT and retry_available:
+		get_viewport().set_input_as_handled()
+		_reset_chase()
+		player.call("set_controls_enabled", true)
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if stage == Stage.CHASE and _near_chain():
 			if event.physical_keycode == KEY_E or event.physical_keycode == KEY_Q:
@@ -330,7 +358,8 @@ func _update_chain_prompt(show_prompt: bool, pulled: bool = false) -> void:
 		chain_prompt.scale = Vector2.ONE
 		return
 	chain_prompt.show()
-	chain_prompt_key.text = "E" if next_pull_key == KEY_E else "Q"
+	chain_prompt_key.text = (GAMEPAD.chain_left_name() if next_pull_key == KEY_E else GAMEPAD.chain_right_name()) if GAMEPAD.using_gamepad() else ("E" if next_pull_key == KEY_E else "Q")
+	chain_prompt_key.add_theme_font_size_override("font_size", 40 if GAMEPAD.using_gamepad() else 45)
 	chain_prompt_progress.value = pull_count
 	chain_prompt_count.text = "%d/%d" % [pull_count, REQUIRED_PULLS]
 	if pulled:

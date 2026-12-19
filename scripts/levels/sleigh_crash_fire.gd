@@ -2,6 +2,9 @@ extends Node3D
 ## Three small harmless fires ON THE SNOW around the wreck; the sleigh is not burning.
 ## Purely cosmetic (no physics bodies, collision shapes or damage).
 const FIRE_SOUND = preload("res://assets/audio/ambience/sleigh_fire_loop.wav")
+# Soft alpha cards preserve the stylized geometry while removing hard particle rectangles.
+const FIRE_PARTICLE_TEXTURE: Texture2D = preload("res://assets/textures/effects/soft_fire_particle.png")
+const SMOKE_PARTICLE_TEXTURE: Texture2D = preload("res://assets/textures/effects/soft_smoke_particle.png")
 
 @export var start_active: bool = true
 @export_range(0.25, 2.0, 0.05) var intensity: float = 0.75
@@ -24,13 +27,15 @@ func _ready() -> void:
 	_build_fire()
 	set_burning(start_active)
 
-func _mat(color: Color) -> StandardMaterial3D:
+func _mat(color: Color, is_flame: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = color
+	m.albedo_texture = FIRE_PARTICLE_TEXTURE if is_flame else SMOKE_PARTICLE_TEXTURE
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return m
 
@@ -63,7 +68,7 @@ func _particle_layer(label: String, at: Vector3, amount: int, lifetime: float, d
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var quad := QuadMesh.new()
 	quad.size = dimensions
-	quad.material = _mat(Color.WHITE)
+	quad.material = _mat(Color.WHITE, label.begins_with("LittleFire"))
 	p.mesh = quad
 	add_child(p)
 	p.position = at

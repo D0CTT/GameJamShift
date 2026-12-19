@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://je81bj13rwo1"]
 
+[ext_resource type="Script" path="res://scripts/components/scene_polish.gd" id="scene_polish"]
+
 [ext_resource type="Script" uid="uid://dnan4tff258al" path="res://scripts/levels/intro_sequence.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/levels/level_01/level_01_forest.tscn" id="2"]
 [ext_resource type="AudioStream" uid="uid://dbyh2s8oxo0d2" path="res://assets/audio/forest_sleigh_bell.wav" id="3"]
@@ -40,3 +42,7 @@ target_path = NodePath("../Level/Clearing/Player")
 [node name="ForestAmbience" parent="." unique_id=1820121386 instance=ExtResource("6")]
 target_path = NodePath("../Level/Clearing/Player")
 forest_path = NodePath("../Level")
+
+[node name="ScenePolish" type="Node3D" parent="."]
+script = ExtResource("scene_polish")
+level_id = 1

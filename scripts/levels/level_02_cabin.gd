@@ -12,6 +12,7 @@ const LEVEL_03 := "res://scenes/levels/level_03/level_03_chase.tscn"
 const REAR_EXIT_CROSS_Z := -17.05
 const REAR_EXIT_HALF_WIDTH := 1.30
 const ART := preload("res://scripts/levels/level_02_art.gd")
+const GAMEPAD := preload("res://scripts/input/gamepad_controls.gd")
 const REAR_PINE := preload("res://scenes/art/level_01/snow_pine.tscn")
 const REAR_TRACK_PREVIEW := preload("res://scripts/levels/level_03_track.gd")
 const LEVEL01_ART := preload("res://scenes/art/level_01/level_01_art.tscn")
@@ -67,6 +68,7 @@ var dialogue_recent: Dictionary = {}
 var rain_started := false
 var stocking_control_hint: PanelContainer
 var stocking_hint_text: Label
+var stocking_hint_key: Label
 var nutcracker_scare_active: bool = false
 # A statue-like enemy: motion is allowed only while it is out of the player's sight.
 var stalking_nutcracker: Node3D
@@ -426,11 +428,11 @@ func _build_stocking_controls() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	stocking_control_hint.add_child(row)
-	var key: Label = Label.new()
-	key.text = " E "
-	key.add_theme_color_override("font_color", Color(0.98, 0.80, 0.46))
-	key.add_theme_font_size_override("font_size", 24)
-	row.add_child(key)
+	stocking_hint_key = Label.new()
+	stocking_hint_key.text = " E "
+	stocking_hint_key.add_theme_color_override("font_color", Color(0.98, 0.80, 0.46))
+	stocking_hint_key.add_theme_font_size_override("font_size", 24)
+	row.add_child(stocking_hint_key)
 	stocking_hint_text = Label.new()
 	stocking_hint_text.text = "HANG STOCKING"
 	stocking_hint_text.add_theme_color_override("font_color", Color(0.99, 0.94, 0.82))
@@ -443,6 +445,10 @@ func _build_stocking_controls() -> void:
 func _update_stocking_controls() -> void:
 	if not is_instance_valid(stocking_control_hint) or not is_instance_valid(art):
 		return
+	# Update every frame so keyboard/mouse ↔ controller changes are immediate.
+	if is_instance_valid(stocking_hint_key):
+		stocking_hint_key.text = " %s " % (GAMEPAD.confirm_name() if GAMEPAD.using_gamepad() else "E")
+		stocking_hint_key.add_theme_font_size_override("font_size", 18 if GAMEPAD.using_gamepad() and GAMEPAD.is_playstation() else 24)
 	var is_carrying: bool = String(_held_id()).begins_with("cabin_stocking_")
 	var showing: bool = is_carrying and _flag("lights") and GameState.phase == GameState.Phase.ASCENT
 	for i in range(3):

@@ -1,4 +1,5 @@
 extends Node3D
+const GAMEPAD = preload("res://scripts/input/gamepad_controls.gd")
 ## Standalone/embedded boss fight and provisional ending cinematics.
 signal combat_finished(victory: bool)
 signal retry_requested
@@ -67,6 +68,8 @@ const DAMAGE_VIGNETTE = preload("res://shaders/combat_damage_vignette.gdshader")
 var control_label: Label
 var reload_hint_panel: PanelContainer
 var reload_hint_blink_time: float = 0.0
+var _last_gamepad_hint: bool = false
+var reload_hint_instructions: Label
 @export var play_intro := true
 @export var santa_throw_interval: float = 1.55
 @export var santa_windup: float = 0.65
@@ -188,6 +191,9 @@ func _ready() -> void:
 		boss_music.name = "BossMusic"
 		add_child(boss_music)
 	GameState.phase = GameState.Phase.COMBAT
+	# The playable character in the final duel is the KILLER elf, not the
+	# ordinary green elf. Carry and combat hand views share this skin state.
+	GameState.skin_color = &"villain"
 	# Durante la llegada no suena ninguna pista. El combate controla el inicio.
 	GameState.stop_villain_music(0.0)
 	boss_music.stop_phase()
@@ -258,7 +264,7 @@ func _notification(what: int) -> void:
 			_update_ending_text()
 
 func _input(event: InputEvent) -> void:
-	if ending_ready and event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R:
+	if ending_ready and ((event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_R) or event.is_action_pressed("retry_game")):
 		get_viewport().set_input_as_handled()
 		_request_retry()
 		return
@@ -267,7 +273,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("interact"):
 		form_requested = true
 		get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	elif event.is_action_pressed("primary_action"):
 		throw_requested = true
 		get_viewport().set_input_as_handled()
 
@@ -285,6 +291,9 @@ func _emit_retry() -> void:
 
 # Camera-only offset: never change the player collider or mouse angles.
 func _process(delta: float) -> void:
+	if active and is_instance_valid(control_label) and _last_gamepad_hint != GAMEPAD.using_gamepad():
+		_last_gamepad_hint = GAMEPAD.using_gamepad()
+		_update_hud()
 	# Damage feedback runs independently of camera shake and HUD visibility.
 	# At one hit remaining it pulses until healing/death/retry.
 	if is_instance_valid(damage_material):
@@ -1120,7 +1129,9 @@ func _update_hud() -> void:
 	if phase_two:
 		var holding_rifle: bool = is_instance_valid(rifle) and player.held_item == rifle
 		# Keep the pickup hint, but show no permanent rifle/ammo instructions.
-		control_label.text = "E  PICK UP RIFLE" if not holding_rifle else ""
+		control_label.text = (GAMEPAD.confirm_name() if GAMEPAD.using_gamepad() else "E") + "  PICK UP RIFLE" if not holding_rifle else ""
+		if is_instance_valid(reload_hint_instructions):
+			reload_hint_instructions.text = "LOOK AT SNOW AND PRESS %s TO RELOAD" % GAMEPAD.confirm_name() if GAMEPAD.using_gamepad() else "LOOK AT SNOW AND PRESS E TO RELOAD"
 		var needs_reload: bool = active and holding_rifle and rifle_ammo <= 0 and reload_remaining <= 0.0
 		if is_instance_valid(reload_hint_panel):
 			if needs_reload and not reload_hint_panel.visible:
@@ -1128,7 +1139,7 @@ func _update_hud() -> void:
 				reload_hint_panel.modulate.a = 1.0
 			reload_hint_panel.visible = needs_reload
 	else:
-		control_label.text = "E  MAKE SNOWBALL     LEFT CLICK  THROW     Q  DROP"
+		control_label.text = ("%s  MAKE SNOWBALL     %s  THROW     %s  DROP" % [GAMEPAD.confirm_name(), GAMEPAD.fire_name(), GAMEPAD.drop_name()]) if GAMEPAD.using_gamepad() else "E  MAKE SNOWBALL     LEFT CLICK  THROW     Q  DROP"
 		if is_instance_valid(reload_hint_panel):
 			reload_hint_panel.hide()
 
@@ -1233,8 +1244,8 @@ func _build_hud() -> void:
 	reload_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var empty_title := _label(reload_content, "OUT OF SNOW!", 22, Color(1.0, 0.36, 0.33))
 	empty_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var reload_instructions := _label(reload_content, "LOOK AT SNOW AND PRESS E TO RELOAD", 17, Color(1.0, 0.92, 0.72))
-	reload_instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reload_hint_instructions = _label(reload_content, "LOOK AT SNOW AND PRESS E TO RELOAD", 17, Color(1.0, 0.92, 0.72))
+	reload_hint_instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	reload_hint_panel.hide()
 
 	ending_shade = ColorRect.new()
@@ -1468,7 +1479,7 @@ func _build_duel_hands() -> void:
 		var side := -1.0 if i == 0 else 1.0
 		hand.position = Vector3(side * 0.13, -0.09, 0.10)
 		hand.rotation = Vector3(-0.25, side * 0.30, -side * 0.12)
-		hand.call("configure", i == 1, &"green", 0.65)
+		hand.call("configure", i == 1, &"villain", 0.65)
 	duel_hands.hide()
 
 func _animate_throw() -> void:

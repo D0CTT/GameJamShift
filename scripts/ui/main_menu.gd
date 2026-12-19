@@ -240,11 +240,9 @@ func _save_settings() -> void:
 	cfg.save(SETTINGS_PATH)
 
 func _refresh_continue_state() -> void:
-	save_scene_path = ""
-	var cfg := ConfigFile.new()
-	if cfg.load(SAVE_PATH) == OK:
-		save_scene_path = String(cfg.get_value("save", "scene_path", ""))
-	continue_button.disabled = save_scene_path.is_empty() or not ResourceLoader.exists(save_scene_path)
+	# Continue is available only for checkpoints with valid game-state data.
+	save_scene_path = GameState.get_saved_scene()
+	continue_button.disabled = save_scene_path.is_empty()
 
 func _open_settings() -> void:
 	settings_panel.show()
@@ -287,6 +285,7 @@ func _on_play_pressed() -> void:
 	# A new game must not inherit the previous villain phase or parked levels.
 	LevelManager.clear_travel_cache()
 	GameState.reset_run()
+	GameState.delete_saved_game()
 	launching = true
 	for button in [play_button, continue_button, settings_button, exit_button]:
 		button.disabled = true
@@ -340,6 +339,8 @@ func _on_play_pressed() -> void:
 		await explosion.finished
 	# The level fades in from black with its existing elf wake-up cinematic.
 	var change_error: Error = get_tree().change_scene_to_file(START_SCENE)
+	if change_error == OK:
+		GameState.save_game(START_SCENE)
 	if change_error != OK:
 		launching = false
 		black.queue_free()
@@ -357,11 +358,23 @@ func _on_play_pressed() -> void:
 			menu_music.play()
 
 func _on_continue_pressed() -> void:
-	if continue_button.disabled:
+	if continue_button.disabled or launching:
 		return
+	var resume_scene: String = GameState.load_saved_game()
+	if resume_scene.is_empty():
+		_refresh_continue_state()
+		_apply_texts()
+		return
+	LevelManager.clear_travel_cache()
+	launching = true
 	status_label.text = COPY[locale]["loading"]
 	status_label.show()
-	get_tree().change_scene_to_file(save_scene_path)
+	var result: Error = get_tree().change_scene_to_file(resume_scene)
+	if result != OK:
+		GameState.reset_run()
+		launching = false
+		status_label.text = COPY[locale]["missing_scene"] % resume_scene
+		status_label.show()
 
 func _on_exit_pressed() -> void:
 	get_tree().quit()

@@ -78,7 +78,7 @@ func _ready() -> void:
 	# Dejamos el Label disponible para objetivos reales del combate final.
 	var objective := player.get_node("HUD/Objective") as Label
 	objective.text = ""
-	if play_intro and not LevelManager.travel_busy:
+	if play_intro and not LevelManager.travel_busy and not GameState.resuming_saved_game:
 		_hide_intro_previews()
 		player.call("set_controls_enabled", false)
 		hud.hide()

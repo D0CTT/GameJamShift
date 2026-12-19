@@ -1,4 +1,6 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/components/scene_polish.gd" id="scene_polish"]
 
 [ext_resource type="Script" path="res://scripts/components/surface_footsteps.gd" id="surface_steps"]
 [ext_resource type="Script" path="res://scripts/levels/level_02_cabin.gd" id="1_script"]
@@ -86,3 +88,7 @@ autowrap_mode = 2
 script = ExtResource("surface_steps")
 target_path = NodePath("../Player")
 area = 0
+
+[node name="ScenePolish" type="Node3D" parent="."]
+script = ExtResource("scene_polish")
+level_id = 2

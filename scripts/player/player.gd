@@ -6,11 +6,13 @@ signal died_from_fall(drop_height: float)
 const FIST_ATTACK = preload("res://scripts/player/fist_attack.gd")
 var fist_attack: Node3D
 const CARRY_HANDS = preload("res://scripts/player/carry_hands.gd")
+const GAMEPAD = preload("res://scripts/input/gamepad_controls.gd")
 
 @export var speed: float = 3.0
 @export var sprint_speed: float = 5.0
 @export var jump_velocity: float = 3.5
 @export var mouse_sensitivity: float = 0.0025
+@export_range(0.7, 5.0, 0.1) var gamepad_look_speed: float = 2.45
 # Six metres or more is lethal to the ORIGINAL elf. The villain takes no fall damage.
 @export var lethal_fall_height: float = 6.0
 
@@ -53,21 +55,23 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not controls_enabled:
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if event is InputEventKey and event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+	# R2/RT (or R1/RB) is the same primary action as left mouse click.
+	# In the snowball minigame this throws; during descent it punches.
+	if event.is_action_pressed("primary_action"):
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+			if event is InputEventMouseButton:
 				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-				return
-			if is_instance_valid(exploration_snowballs) and bool(exploration_snowballs.call("try_throw")):
-				get_viewport().set_input_as_handled()
-				return
-			if GameState.phase == GameState.Phase.DESCENT:
-				fist_attack.call("request_punch")
-				get_viewport().set_input_as_handled()
-				return
+			return
+		if is_instance_valid(exploration_snowballs) and bool(exploration_snowballs.call("try_throw")):
+			get_viewport().set_input_as_handled()
+			return
+		if GameState.phase == GameState.Phase.DESCENT:
+			fist_attack.call("request_punch")
+			get_viewport().set_input_as_handled()
+			return
 	# Q is independent from mouse-capture state; only disabled cinematics
 	# prevent dropping. This also handles a custom drop_item binding.
 	var pressed_q: bool = event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode == KEY_Q or event.keycode == KEY_Q)
@@ -101,6 +105,12 @@ func _physics_process(delta: float) -> void:
 	var input_dir := Vector2.ZERO
 	var current_speed: float = speed
 	if can_move:
+		# Look stick: consistent radians/sec, independent of frame rate.
+		var look_stick: Vector2 = Input.get_vector("pad_look_left", "pad_look_right", "pad_look_up", "pad_look_down", 0.22)
+		if look_stick.length_squared() > 0.0001:
+			rotate_y(-look_stick.x * gamepad_look_speed * delta)
+			head.rotate_x(-look_stick.y * gamepad_look_speed * delta)
+			head.rotation.x = clampf(head.rotation.x, deg_to_rad(-85.0), deg_to_rad(85.0))
 		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 		if not combat_reload_active and InputMap.has_action("sprint") and Input.is_action_pressed("sprint"):
 			current_speed = sprint_speed

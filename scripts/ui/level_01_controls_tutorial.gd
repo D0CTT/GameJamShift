@@ -1,4 +1,5 @@
 extends Control
+const GAMEPAD = preload("res://scripts/input/gamepad_controls.gd")
 ## Temporary control reminders; never displays puzzle objectives.
 @onready var player: CharacterBody3D = get_node("../../Clearing/Player") as CharacterBody3D
 var panel: PanelContainer
@@ -111,7 +112,18 @@ func _process(delta: float) -> void:
 		throw_elapsed = 7.0
 	var es: bool = LanguageManager.current_locale == "es"
 	var message := ""
-	if ball and throw_elapsed > 0.0:
+	if GAMEPAD.using_gamepad():
+		if ball and throw_elapsed > 0.0:
+			message = GAMEPAD.fire_name() + (" · Throw" if not es else " · Lanzar")
+			throw_elapsed -= delta
+		elif carrying and carry_elapsed > 0.0:
+			message = GAMEPAD.confirm_name() + (" · Interact    " if not es else " · Interactuar    ") + GAMEPAD.drop_name() + (" · Drop" if not es else " · Soltar")
+			carry_elapsed -= delta
+		elif elapsed < 9.0:
+			message = "L STICK · Move    R STICK · Look" if not es else "L STICK · Moverse    R STICK · Mirar"
+		elif elapsed < 17.0:
+			message = GAMEPAD.confirm_name() + (" · Interact    L3 · Sprint    " if not es else " · Interactuar    L3 · Correr    ") + GAMEPAD.jump_name() + (" · Jump" if not es else " · Saltar")
+	elif ball and throw_elapsed > 0.0:
 		message = "LMB · Throw" if not es else "Clic izquierdo · Lanzar"
 		throw_elapsed -= delta
 	elif carrying and carry_elapsed > 0.0:
