@@ -14,4 +14,4 @@ mono_crash.*.json
 # Sistema operativo
 .DS_Store
 Thumbs.db
-desktop.ini
+desktop.inibuild/
